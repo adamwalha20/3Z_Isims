@@ -1588,6 +1588,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               visibility: newMeet.visibility,
               agenda: newMeet.agenda || null,
               status: newMeet.status,
+              publication_status: (newMeet as any).publication_status || 'published',
               created_by: user.id,
             })
             .select()

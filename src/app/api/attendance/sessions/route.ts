@@ -111,6 +111,7 @@ export async function POST(req: NextRequest) {
       requires_checkout = false,
       requires_manual_verification = false,
       visibility = 'club',
+      publication_status = 'draft',
     } = body;
 
     if (!title || !date || !starts_at || !location) {
@@ -136,6 +137,7 @@ export async function POST(req: NextRequest) {
         requires_checkout: Boolean(requires_checkout),
         requires_manual_verification: Boolean(requires_manual_verification),
         visibility,
+        publication_status: publication_status === 'published' ? 'published' : 'draft',
         attendance_status: 'draft',
       })
       .select()

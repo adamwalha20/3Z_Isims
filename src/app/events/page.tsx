@@ -4,6 +4,9 @@ import React, { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import AppShell from '@/components/layout/AppShell';
 import Modal from '@/components/ui/Modal';
+import CreateSessionModal from '@/components/attendance/CreateSessionModal';
+import ScheduleMeetingModal from '@/components/meetings/ScheduleMeetingModal';
+import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/lib/auth-context';
 import { useTranslation } from '@/lib/i18n/context';
 import { EventItem, Meeting } from '@/types/database.types';
@@ -106,6 +109,61 @@ export default function EventsPage() {
   // Action Feedback Toast
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string; link?: string } | null>(null);
   const [copiedGuestLinkId, setCopiedGuestLinkId] = useState<string | null>(null);
+  const [physicalSessions, setPhysicalSessions] = useState<any[]>([]);
+  const [showCreateSessionModal, setShowCreateSessionModal] = useState(false);
+  const [showScheduleMeetingModal, setShowScheduleMeetingModal] = useState(false);
+  const [publishingId, setPublishingId] = useState<string | null>(null);
+  const [publishedMeetingOverrides, setPublishedMeetingOverrides] = useState<Record<string, boolean>>({});
+
+  const loadPhysicalSessions = async () => {
+    try {
+      const res = await fetch('/api/attendance/sessions');
+      const data = await res.json();
+      if (res.ok && data.success && Array.isArray(data.sessions)) {
+        setPhysicalSessions(data.sessions);
+      }
+    } catch {
+      // Ignore offline
+    }
+  };
+
+  useEffect(() => {
+    loadPhysicalSessions();
+  }, []);
+
+  const handleConfirmPublish = async (itemType: 'session' | 'meeting', id: string, itemTitle: string) => {
+    setPublishingId(id);
+    try {
+      if (itemType === 'session') {
+        const res = await fetch('/api/attendance/sessions', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ sessionId: id, publication_status: 'published' }),
+        });
+        if (res.ok) {
+          setPhysicalSessions((prev) =>
+            prev.map((s) => (s.id === id ? { ...s, publication_status: 'published' } : s))
+          );
+          setFeedback({
+            type: 'success',
+            text: `Session "${itemTitle}" is now confirmed & visible on the calendar to its target audience!`,
+          });
+        }
+      } else {
+        const supabase = createClient();
+        if (supabase) {
+          await supabase.from('meetings').update({ publication_status: 'published' }).eq('id', id);
+        }
+        setPublishedMeetingOverrides((prev) => ({ ...prev, [id]: true }));
+        setFeedback({
+          type: 'success',
+          text: `Meeting "${itemTitle}" is now confirmed & visible on the calendar to its target audience!`,
+        });
+      }
+    } finally {
+      setPublishingId(null);
+    }
+  };
 
   const handleCopyGuestLink = (ev: EventItem) => {
     const origin = typeof window !== 'undefined' ? window.location.origin : '';
@@ -286,8 +344,28 @@ export default function EventsPage() {
     return itemDate.getTime() < nowTimestamp;
   };
 
-  // Combined Schedule items (events + meetings) sorted chronologically
+  // Combined Schedule items (events + physical sessions + meetings) with Draft & Audience visibility filtering
   const scheduleItems = useMemo(() => {
+    const isBureauOrAdmin = activeRole === 'bureau' || activeRole === 'admin';
+    const userDeptId = (user as any)?.department_id;
+
+    const canSeeAudience = (visibility?: string | null, departmentId?: string | null, pubStatus?: string | null) => {
+      const isDraft = pubStatus === 'draft';
+      if (isDraft) return isBureauOrAdmin;
+      if (isBureauOrAdmin) return true;
+      const v = (visibility || 'club').toLowerCase();
+      if (v === 'bureau' || v === 'confidential' || v === 'restricted') return false;
+      if (v === 'department' && departmentId && userDeptId && departmentId !== userDeptId) return false;
+      return true;
+    };
+
+    const audienceLabel = (visibility?: string | null) => {
+      const v = (visibility || 'club').toLowerCase();
+      if (v === 'bureau' || v === 'confidential' || v === 'restricted') return 'Bureau Only';
+      if (v === 'department') return 'Department';
+      return 'All Members';
+    };
+
     const list = [
       ...events
         .filter((e) => !e.is_deleted)
@@ -305,32 +383,70 @@ export default function EventsPage() {
           registrations_count: e.registrations_count,
           user_registered: e.user_registered,
           isMeeting: false,
+          isDraft: false,
+          audience: 'All Members',
           url: undefined as string | undefined,
           rawEvent: e,
         })),
-      ...meetings
-        .filter((m) => !m.is_deleted)
-        .map((m) => ({
-          id: m.id,
-          title: m.title,
-          description: m.description,
-          location: m.location || m.meeting_platform || 'Google Meet',
-          starts_at: m.starts_at,
-          ends_at: m.ends_at,
-          status: m.status,
-          type: 'meeting' as const,
-          badge: m.meeting_type === 'bureau' ? 'Governance' : 'Smart Meeting',
+      ...physicalSessions
+        .filter((s) => canSeeAudience(s.visibility, s.department_id, s.publication_status))
+        .map((s) => ({
+          id: `sess-${s.id}`,
+          rawId: s.id,
+          title: s.title,
+          description: s.description,
+          location: s.location || 'ISIMS Campus',
+          starts_at: s.starts_at || `${s.date}T09:00:00`,
+          ends_at: s.ends_at || null,
+          status: s.attendance_status === 'finalized' ? 'completed' : 'scheduled',
+          type: 'session' as const,
+          badge: (s.session_type || 'Physical Session').replace(/_/g, ' '),
           capacity: undefined,
-          registrations_count: undefined,
+          registrations_count: s.total_attendees,
           user_registered: true,
-          isMeeting: true,
-          url: `/meetings/${m.id}` as string | undefined,
+          isMeeting: false,
+          isDraft: s.publication_status === 'draft',
+          audience: audienceLabel(s.visibility),
+          url: `/attendance/sessions/${s.id}` as string | undefined,
           rawEvent: undefined,
         })),
+      ...meetings
+        .filter((m) => !m.is_deleted)
+        .filter((m) => {
+          const effectivePub = publishedMeetingOverrides[m.id]
+            ? 'published'
+            : ((m as any).publication_status || 'published');
+          return canSeeAudience(m.visibility, m.department_id, effectivePub);
+        })
+        .map((m) => {
+          const effectivePub = publishedMeetingOverrides[m.id]
+            ? 'published'
+            : ((m as any).publication_status || 'published');
+          return {
+            id: m.id,
+            rawId: m.id,
+            title: m.title,
+            description: m.description,
+            location: m.location || m.meeting_platform || 'Google Meet',
+            starts_at: m.starts_at,
+            ends_at: m.ends_at,
+            status: m.status,
+            type: 'meeting' as const,
+            badge: m.meeting_type === 'bureau' ? 'Bureau Meeting' : 'Smart Meeting',
+            capacity: undefined,
+            registrations_count: undefined,
+            user_registered: true,
+            isMeeting: true,
+            isDraft: effectivePub === 'draft',
+            audience: audienceLabel(m.visibility),
+            url: `/meetings/${m.id}` as string | undefined,
+            rawEvent: undefined,
+          };
+        }),
     ];
 
     return list.sort((a, b) => new Date(a.starts_at).getTime() - new Date(b.starts_at).getTime());
-  }, [events, meetings]);
+  }, [events, physicalSessions, meetings, activeRole, user, publishedMeetingOverrides]);
 
   // Filtered upcoming vs past lists
   const upcomingItems = useMemo(() => {
@@ -594,9 +710,31 @@ export default function EventsPage() {
             </button>
           </div>
 
-          <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-50 text-emerald-900 border border-emerald-200/80 text-xs font-semibold shadow-xs">
-            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-            <span>{semesterLabel}</span>
+          <div className="flex items-center gap-2 flex-wrap">
+            {(activeRole === 'bureau' || activeRole === 'admin') && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setShowCreateSessionModal(true)}
+                  className="px-3.5 py-1.5 rounded-full bg-[#0b6b4d] hover:bg-[#08543c] text-white text-xs font-semibold flex items-center gap-1.5 shadow-xs transition-colors"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>New Session</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowScheduleMeetingModal(true)}
+                  className="px-3.5 py-1.5 rounded-full bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold flex items-center gap-1.5 shadow-xs transition-colors"
+                >
+                  <Video className="w-3.5 h-3.5" />
+                  <span>Schedule Meeting</span>
+                </button>
+              </>
+            )}
+            <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-50 text-emerald-900 border border-emerald-200/80 text-xs font-semibold shadow-xs">
+              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+              <span>{semesterLabel}</span>
+            </div>
           </div>
         </div>
 
@@ -1149,16 +1287,28 @@ export default function EventsPage() {
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5 flex-wrap">
                       <span
-                        className={`px-2 py-0.2 rounded-full text-[10px] font-bold ${
+                        className={`px-2 py-0.2 rounded-full text-[10px] font-bold capitalize ${
                           itemIsPast
                             ? 'bg-slate-100 text-slate-600'
                             : item.isMeeting
                             ? 'bg-blue-100 text-blue-800'
+                            : item.type === 'session'
+                            ? 'bg-teal-100 text-teal-900'
                             : 'bg-emerald-100 text-emerald-800'
                         }`}
                       >
                         {item.badge}
                       </span>
+                      {item.isDraft && (
+                        <span className="px-2 py-0.2 rounded-full bg-amber-100 text-amber-900 border border-amber-300 text-[10px] font-extrabold uppercase">
+                          Draft · Bureau Only
+                        </span>
+                      )}
+                      {!item.isDraft && item.audience && item.audience !== 'All Members' && (
+                        <span className="px-2 py-0.2 rounded-full bg-slate-100 text-slate-600 text-[10px] font-semibold">
+                          {item.audience}
+                        </span>
+                      )}
                       <span className="text-[10px] text-slate-400 font-mono">
                         {formatTime(item.starts_at)} - {formatTime(item.ends_at)}
                       </span>
@@ -1178,7 +1328,26 @@ export default function EventsPage() {
                   </div>
 
                   {/* Right Actions */}
-                  <div className="flex items-center gap-1 shrink-0">
+                  <div className="flex items-center gap-1.5 shrink-0 flex-wrap justify-end">
+                    {item.isDraft && (activeRole === 'bureau' || activeRole === 'admin') && (item.type === 'session' || item.type === 'meeting') && (
+                      <button
+                        type="button"
+                        disabled={publishingId === ((item as any).rawId || item.id)}
+                        onClick={() => handleConfirmPublish(item.type as 'session' | 'meeting', (item as any).rawId || item.id, item.title)}
+                        className="px-2.5 py-1.5 rounded-xl bg-[#0b6b4d] hover:bg-[#08543c] text-white text-[11px] font-semibold flex items-center gap-1 shadow-xs transition-colors disabled:opacity-50"
+                      >
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        <span>{publishingId === ((item as any).rawId || item.id) ? 'Publishing...' : 'Confirm & Publish'}</span>
+                      </button>
+                    )}
+                    {item.type === 'session' && item.url && (
+                      <Link
+                        href={item.url}
+                        className="px-2.5 py-1.5 rounded-xl bg-teal-50 hover:bg-teal-100 text-teal-900 border border-teal-200 text-[11px] font-semibold transition-colors"
+                      >
+                        Open Session
+                      </Link>
+                    )}
                     {item.type === 'event' && item.rawEvent && (
                       <>
                         <button
@@ -1576,6 +1745,28 @@ export default function EventsPage() {
           </div>
         </div>
       </Modal>
+      {/* Create Physical Session Modal (adds directly to Calendar as Draft or Published) */}
+      <CreateSessionModal
+        isOpen={showCreateSessionModal}
+        onClose={() => setShowCreateSessionModal(false)}
+        onCreated={(created) => {
+          setPhysicalSessions((prev) => [created, ...prev]);
+          setFeedback({
+            type: 'success',
+            text:
+              created.publication_status === 'draft'
+                ? `Session "${created.title}" added to Calendar as Draft. Confirm & Publish when ready for members to see it.`
+                : `Session "${created.title}" published to the Calendar!`,
+            link: `/attendance/sessions/${created.id}`,
+          });
+        }}
+      />
+
+      {/* Schedule Meeting Modal (adds directly to Calendar as Draft or Published) */}
+      <ScheduleMeetingModal
+        isOpen={showScheduleMeetingModal}
+        onClose={() => setShowScheduleMeetingModal(false)}
+      />
     </AppShell>
   );
 }

@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Calendar, Video, AlertCircle } from 'lucide-react';
+import { Calendar, Video, AlertCircle, CheckCircle2, FileEdit } from 'lucide-react';
 import { useAuth } from '@/lib/auth-context';
 import { MeetingType, MeetingVisibility, Department } from '@/types/database.types';
 import Modal from '@/components/ui/Modal';
@@ -36,8 +36,7 @@ export default function ScheduleMeetingModal({
   const [errorMsg, setErrorMsg] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const submitMeeting = async (publicationStatus: 'draft' | 'published') => {
     setErrorMsg('');
 
     if (!isBureauOrAdmin) {
@@ -71,11 +70,12 @@ export default function ScheduleMeetingModal({
       visibility,
       status: 'scheduled',
       agenda: agenda.trim() || undefined,
-    });
+      publication_status: publicationStatus,
+    } as any);
     setIsSubmitting(false);
 
     if (res.success) {
-      if (recordingEnabled && meetingUrl.trim() && res.meeting?.id) {
+      if (publicationStatus === 'published' && recordingEnabled && meetingUrl.trim() && res.meeting?.id) {
         const startsTime = new Date(starts).getTime();
         if (startsTime - Date.now() <= 5 * 60 * 1000) {
           fetch('/api/meetings/recording/dispatch', {
@@ -90,10 +90,16 @@ export default function ScheduleMeetingModal({
           }).catch((err) => console.warn('Pre-meeting auto-dispatch notice:', err));
         }
       }
+      setTitle('');
       onClose();
     } else {
       setErrorMsg(res.error || 'Failed to schedule meeting.');
     }
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await submitMeeting('draft');
   };
 
   return (
@@ -103,9 +109,9 @@ export default function ScheduleMeetingModal({
       maxWidth="2xl"
       icon={<Calendar className="w-4 h-4" />}
       title="Schedule Meeting"
-      subtitle="Set up a Google Meet link, room, and agenda for members"
+      subtitle="Appears on the Calendar as a Draft until you confirm & publish to the chosen audience"
       footer={
-        <>
+        <div className="w-full flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <button
             type="button"
             onClick={onClose}
@@ -113,15 +119,27 @@ export default function ScheduleMeetingModal({
           >
             Cancel
           </button>
-          <button
-            type="submit"
-            form="schedule-meeting-form"
-            disabled={isSubmitting}
-            className="px-5 py-2 text-xs font-semibold rounded-xl bg-[#0b6b4d] text-white hover:bg-[#08543c] transition-colors shadow-2xs disabled:opacity-50"
-          >
-            {isSubmitting ? 'Scheduling...' : 'Schedule meeting'}
-          </button>
-        </>
+          <div className="flex items-center gap-2 justify-end">
+            <button
+              type="button"
+              disabled={isSubmitting}
+              onClick={() => submitMeeting('draft')}
+              className="px-4 py-2 text-xs font-semibold rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-950 transition-colors flex items-center gap-1.5 disabled:opacity-50"
+            >
+              <FileEdit className="w-3.5 h-3.5" />
+              <span>{isSubmitting ? 'Saving...' : 'Save as Draft'}</span>
+            </button>
+            <button
+              type="button"
+              disabled={isSubmitting}
+              onClick={() => submitMeeting('published')}
+              className="px-5 py-2 text-xs font-semibold rounded-xl bg-[#0b6b4d] text-white hover:bg-[#08543c] transition-colors shadow-2xs flex items-center gap-1.5 disabled:opacity-50"
+            >
+              <CheckCircle2 className="w-3.5 h-3.5" />
+              <span>{isSubmitting ? 'Publishing...' : 'Confirm & Publish'}</span>
+            </button>
+          </div>
+        </div>
       }
     >
       <form id="schedule-meeting-form" onSubmit={handleSubmit} className="flex flex-col gap-3.5">
