@@ -18,9 +18,11 @@ import {
   Trash2,
   AlertTriangle,
   X,
+  MessageSquare,
 } from 'lucide-react';
 import { canEditTask, canDeleteTask } from '@/lib/permissions/permission-checks';
 import Modal from '@/components/ui/Modal';
+import DiscussionModal from '@/components/shared/DiscussionModal';
 
 export default function TasksPage() {
   const { t } = useTranslation();
@@ -66,6 +68,7 @@ export default function TasksPage() {
   const [deletingTask, setDeletingTask] = useState<Task | null>(null);
   const [deleteReason, setDeleteReason] = useState('');
   const [isDeletingTask, setIsDeletingTask] = useState(false);
+  const [discussingTask, setDiscussingTask] = useState<Task | null>(null);
 
   const permCtx = {
     userId: user?.id,
@@ -312,6 +315,7 @@ export default function TasksPage() {
                   onSubmit={() => submitTaskForVerification(task.id)}
                   onApprove={() => verifyTask(task.id, true)}
                   onReject={() => setRejectModalTask(task)}
+                  onDiscuss={() => setDiscussingTask(task)}
                 />
               ))
             ) : (
@@ -361,6 +365,7 @@ export default function TasksPage() {
                       onSubmit={col.title === 'To do' || col.title === 'In progress' ? () => submitTaskForVerification(task.id) : undefined}
                       onApprove={col.title === 'In review' ? () => verifyTask(task.id, true) : undefined}
                       onReject={col.title === 'In review' ? () => setRejectModalTask(task) : undefined}
+                      onDiscuss={() => setDiscussingTask(task)}
                     />
                   ))
                 )}
@@ -670,6 +675,14 @@ export default function TasksPage() {
           </div>
         )}
       </Modal>
+      {/* Task Discussion Modal */}
+      <DiscussionModal
+        isOpen={Boolean(discussingTask)}
+        onClose={() => setDiscussingTask(null)}
+        entityType="task"
+        entityId={discussingTask?.id || ''}
+        entityTitle={discussingTask?.title || ''}
+      />
     </AppShell>
   );
 }
@@ -684,6 +697,7 @@ function TaskListItem({
   onSubmit,
   onApprove,
   onReject,
+  onDiscuss,
 }: {
   task: Task;
   isBureauOrAdmin: boolean;
@@ -695,6 +709,7 @@ function TaskListItem({
   onSubmit: () => void;
   onApprove: () => void;
   onReject: () => void;
+  onDiscuss?: () => void;
 }) {
   const isDone = task.status === 'done';
   const isWaiting = task.status === 'waiting_verification';
@@ -774,6 +789,17 @@ function TaskListItem({
 
       {/* Responsive Action Bar */}
       <div className="shrink-0 flex items-center justify-end gap-1.5 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100">
+        {onDiscuss && (
+          <button
+            type="button"
+            onClick={onDiscuss}
+            className="px-2.5 py-1.5 rounded-lg border border-slate-200 hover:border-emerald-300 hover:bg-emerald-50/60 bg-white text-slate-600 hover:text-[#0b6b4d] text-xs font-medium flex items-center gap-1 transition-colors"
+            title="Task discussion"
+          >
+            <MessageSquare className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Discuss</span>
+          </button>
+        )}
         {canEdit && onEdit && (
           <button
             onClick={onEdit}
@@ -841,6 +867,7 @@ function TaskBoardCard({
   onSubmit,
   onApprove,
   onReject,
+  onDiscuss,
 }: {
   task: Task;
   isBureauOrAdmin: boolean;
@@ -851,6 +878,7 @@ function TaskBoardCard({
   onSubmit?: () => void;
   onApprove?: () => void;
   onReject?: () => void;
+  onDiscuss?: () => void;
 }) {
   const isDone = task.status === 'done';
   const isWaiting = task.status === 'waiting_verification';
@@ -871,6 +899,11 @@ function TaskBoardCard({
             {task.priority}
           </span>
           <div className="flex items-center gap-1">
+            {onDiscuss && (
+              <button type="button" onClick={onDiscuss} className="p-1 text-slate-400 hover:text-[#0b6b4d]" title="Discussion">
+                <MessageSquare className="w-3 h-3" />
+              </button>
+            )}
             {canEdit && onEdit && (
               <button onClick={onEdit} className="p-1 text-slate-400 hover:text-slate-700" title="Edit">
                 <Pencil className="w-3 h-3" />

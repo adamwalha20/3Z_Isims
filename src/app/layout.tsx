@@ -9,15 +9,25 @@ export const viewport: Viewport = {
   maximumScale: 5,
   userScalable: true,
   viewportFit: 'cover',
-  themeColor: '#ffffff',
+  themeColor: '#0b6b4d',
 };
 
 export const metadata: Metadata = {
   title: '3ZERO Club ISIMS — Campus Workspace',
   description:
-    'Student workspace and operations hub for 3ZERO Club ISIMS Sfax. Projects, tasks, attendance pass, meetings, and club records.',
+    'Student workspace and operations hub for 3ZERO Club ISIMS Sfax. Projects, tasks, attendance pass, meetings, certificates, polls, and club records.',
   keywords: ['3ZERO', 'ISIMS', 'Sfax', 'Sustainability', 'University Club', 'Student Workspace'],
   authors: [{ name: '3ZERO Club ISIMS Sfax' }],
+  manifest: '/manifest.json',
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: 'default',
+    title: '3ZERO ISIMS',
+  },
+  icons: {
+    icon: '/icons/icon-192.svg',
+    apple: '/icons/icon-192.svg',
+  },
 };
 
 export default function RootLayout({

@@ -25,6 +25,8 @@ import {
   Camera,
   BarChart3,
   ShieldAlert,
+  Award,
+  Vote,
 } from 'lucide-react';
 
 export default function Sidebar() {
@@ -64,6 +66,8 @@ export default function Sidebar() {
     { label: t('nav.attendance'), href: '/attendance', icon: QrCode },
     { label: t('nav.meetings'), href: '/meetings', icon: FileText },
     { label: t('nav.ranking'), href: '/ranking', icon: Trophy },
+    { label: 'Certificates', href: '/certificates', icon: Award },
+    { label: 'Polls & Voting', href: '/polls', icon: Vote },
     { label: t('nav.events'), href: '/events', icon: Calendar },
     { label: t('nav.announcements'), href: '/announcements', icon: Megaphone },
   ];

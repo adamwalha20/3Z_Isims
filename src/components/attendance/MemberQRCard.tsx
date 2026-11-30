@@ -28,10 +28,14 @@ export default function MemberQRCard({ user, bureauPositions = [], onRegenerate 
   const [isRegenerating, setIsRegenerating] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string>('');
   const [successMessage, setSuccessMessage] = useState<string>('');
+  const [isOfflineCached, setIsOfflineCached] = useState<boolean>(false);
+
+  const cacheKey = user?.id ? `3z_offline_qr_pass_${user.id}` : '3z_offline_qr_pass_default';
 
   const fetchCredential = async () => {
     setIsLoading(true);
     setErrorMessage('');
+    setIsOfflineCached(false);
     try {
       const res = await fetch('/api/attendance/qr/credential');
       const data = await res.json();
@@ -46,12 +50,34 @@ export default function MemberQRCard({ user, bureauPositions = [], onRegenerate 
           },
         });
         setQrDataUrl(url);
+        try {
+          localStorage.setItem(
+            cacheKey,
+            JSON.stringify({ qrPayload: data.qrPayload, qrDataUrl: url, savedAt: Date.now() })
+          );
+        } catch {
+          // Ignore quota errors
+        }
       } else {
-        setErrorMessage(data?.error || 'Unable to retrieve cryptographic pass. Please click regenerate.');
-        setQrPayload('');
-        setQrDataUrl('');
+        throw new Error(data?.error || 'Unable to retrieve cryptographic pass.');
       }
     } catch (err: any) {
+      // Fallback to cached Offline QR Pass so check-in works inside amphitheaters without signal
+      try {
+        const raw = localStorage.getItem(cacheKey);
+        if (raw) {
+          const cached = JSON.parse(raw);
+          if (cached?.qrDataUrl && cached?.qrPayload) {
+            setQrPayload(cached.qrPayload);
+            setQrDataUrl(cached.qrDataUrl);
+            setIsOfflineCached(true);
+            setErrorMessage('');
+            return;
+          }
+        }
+      } catch {
+        // Ignore parse errors
+      }
       setErrorMessage(err?.message || 'Network error fetching attendance pass.');
       setQrPayload('');
       setQrDataUrl('');
@@ -156,7 +182,11 @@ export default function MemberQRCard({ user, bureauPositions = [], onRegenerate 
 
         <div className="mt-2.5 flex items-center gap-1.5 text-[11px] text-slate-600 font-medium">
           <ShieldCheck className="w-4 h-4 text-emerald-700 shrink-0" />
-          <span>Cryptographically Signed & Replay Protected</span>
+          <span>
+            {isOfflineCached
+              ? 'Offline Mode · Cached Encrypted Pass Ready'
+              : 'Cryptographically Signed & Offline Ready'}
+          </span>
         </div>
       </div>
 

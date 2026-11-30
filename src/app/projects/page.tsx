@@ -23,9 +23,11 @@ import {
   Trash2,
   Pencil,
   AlertTriangle,
+  MessageSquare,
 } from 'lucide-react';
 import { canEditProject, canDeleteProject } from '@/lib/permissions/permission-checks';
 import Modal from '@/components/ui/Modal';
+import DiscussionModal from '@/components/shared/DiscussionModal';
 
 export default function ProjectsPage() {
   const { user, activeRole, userBureauPositions, projects, addProject, editProject, deleteProject } = useAuth();
@@ -48,6 +50,7 @@ export default function ProjectsPage() {
   const [isSavingEdit, setIsSavingEdit] = useState(false);
 
   const [deletingProject, setDeletingProject] = useState<Project | null>(null);
+  const [discussingProject, setDiscussingProject] = useState<Project | null>(null);
   const [deleteReason, setDeleteReason] = useState('');
   const [isDeletingProject, setIsDeletingProject] = useState(false);
 
@@ -351,6 +354,15 @@ export default function ProjectsPage() {
                     </div>
 
                     <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setDiscussingProject(project)}
+                        className="px-2.5 py-1.5 rounded-xl border border-slate-200 hover:border-emerald-500 bg-white text-slate-700 hover:text-[#0b6b4d] text-[11px] font-semibold flex items-center gap-1 transition-colors shadow-2xs"
+                        title="Project discussion"
+                      >
+                        <MessageSquare className="w-3.5 h-3.5" />
+                        <span>Discuss</span>
+                      </button>
                       {canEditProject(permCtx, project) && (
                         <button
                           onClick={() => openEditModal(project)}
@@ -623,6 +635,14 @@ export default function ProjectsPage() {
           </div>
         </div>
       </Modal>
+      {/* Project Discussion Modal */}
+      <DiscussionModal
+        isOpen={Boolean(discussingProject)}
+        onClose={() => setDiscussingProject(null)}
+        entityType="project"
+        entityId={discussingProject?.id || ''}
+        entityTitle={discussingProject?.name || ''}
+      />
     </AppShell>
   );
 }

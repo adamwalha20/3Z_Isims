@@ -7,6 +7,7 @@ import Sidebar from './Sidebar';
 import BottomNav from './BottomNav';
 import OnboardingModal from '@/components/auth/OnboardingModal';
 import PendingApprovalScreen from '@/components/auth/PendingApprovalScreen';
+import PwaInstallAndPushManager from '@/components/pwa/PwaInstallAndPushManager';
 import { useAuth } from '@/lib/auth-context';
 import { isSuperAdminEmail } from '@/lib/constants/auth';
 import { Eye, RotateCcw } from 'lucide-react';
@@ -81,6 +82,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       </div>
       <BottomNav />
       <OnboardingModal />
+      <PwaInstallAndPushManager />
     </div>
   );
 }
