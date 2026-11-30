@@ -21,6 +21,7 @@ import {
   X,
 } from 'lucide-react';
 import MemberQRCard from '@/components/attendance/MemberQRCard';
+import Modal from '@/components/ui/Modal';
 import {
   BureauPositionSelector,
   PresidentCockpit,
@@ -640,18 +641,39 @@ export default function DashboardPage() {
       {/* =========================================================================
           REVISION / REJECTION FEEDBACK MODAL
       ========================================================================= */}
-      {reviewTask && (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/40 backdrop-blur-[2px] animate-backdrop">
-          <div className="bg-white rounded-t-3xl sm:rounded-2xl p-5 max-w-sm w-full shadow-2xl border border-slate-200 flex flex-col gap-3.5 animate-sheet-up sm:animate-modal-pop pb-safe">
-            <div className="flex items-center justify-between">
-              <h3 className="font-bold text-sm text-slate-900">Ask for changes</h3>
-              <button
-                onClick={() => setReviewTask(null)}
-                className="w-7 h-7 rounded-full hover:bg-slate-100 flex items-center justify-center text-slate-400"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
+      <Modal
+        isOpen={Boolean(reviewTask)}
+        onClose={() => setReviewTask(null)}
+        maxWidth="sm"
+        title="Ask for changes"
+        subtitle="Send clear revision notes to the assignee"
+        footer={
+          <>
+            <button
+              type="button"
+              onClick={() => setReviewTask(null)}
+              className="px-3.5 py-2 text-xs font-medium rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={!reviewReason.trim()}
+              onClick={async () => {
+                if (!reviewTask) return;
+                await verifyTask(reviewTask.id, false, reviewReason);
+                setReviewTask(null);
+                setReviewReason('');
+              }}
+              className="px-4 py-2 text-xs font-semibold rounded-xl bg-rose-600 text-white hover:bg-rose-700 disabled:opacity-50"
+            >
+              Send note
+            </button>
+          </>
+        }
+      >
+        {reviewTask && (
+          <div className="flex flex-col gap-3">
             <p className="text-xs text-slate-500 leading-relaxed">
               Leave a quick note on <strong className="text-slate-800">{reviewTask.title}</strong> so the assignee knows what to update.
             </p>
@@ -661,140 +683,104 @@ export default function DashboardPage() {
               value={reviewReason}
               onChange={(e) => setReviewReason(e.target.value)}
               placeholder="e.g. Please attach the signed receipt before closing."
-              className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-600/25 focus:border-emerald-600"
+              className="w-full px-3.5 py-2.5 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600"
             />
-            <div className="flex justify-end gap-2 pt-1">
-              <button
-                type="button"
-                onClick={() => setReviewTask(null)}
-                className="px-3.5 py-2 text-xs font-medium rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={async () => {
-                  await verifyTask(reviewTask.id, false, reviewReason);
-                  setReviewTask(null);
-                  setReviewReason('');
-                }}
-                className="px-4 py-2 text-xs font-semibold rounded-xl bg-rose-600 text-white hover:bg-rose-700"
-              >
-                Send note
-              </button>
-            </div>
           </div>
-        </div>
-      )}
+        )}
+      </Modal>
 
       {/* =========================================================================
           TASK CREATION MODAL (Bureau & Admin only)
       ========================================================================= */}
-      {showNewTaskModal && (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/40 backdrop-blur-[2px] animate-backdrop">
-          <div className="bg-white rounded-t-3xl sm:rounded-2xl p-5 max-w-md w-full shadow-2xl border border-slate-200 flex flex-col gap-3.5 animate-sheet-up sm:animate-modal-pop pb-safe">
-            <div className="flex items-center justify-between">
-              <h3 className="font-bold text-sm text-slate-900">New Chapter Task</h3>
-              <button
-                onClick={() => setShowNewTaskModal(false)}
-                className="w-7 h-7 rounded-full hover:bg-slate-100 flex items-center justify-center text-slate-400"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <form onSubmit={handleCreateTask} className="flex flex-col gap-3.5">
-              <div>
-                <label className="text-xs font-semibold text-slate-700">Title</label>
-                <input
-                  type="text"
-                  required
-                  value={newTaskTitle}
-                  onChange={(e) => setNewTaskTitle(e.target.value)}
-                  placeholder="e.g. Coordinate tree saplings delivery with CRDA"
-                  className="w-full mt-1 px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-600/25 focus:border-emerald-600"
-                />
-              </div>
-
-              <div>
-                <label className="text-xs font-semibold text-slate-700">Details (optional)</label>
-                <textarea
-                  rows={2}
-                  value={newTaskDesc}
-                  onChange={(e) => setNewTaskDesc(e.target.value)}
-                  placeholder="Add context, links, or deliverables..."
-                  className="w-full mt-1 px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-600/25 focus:border-emerald-600"
-                />
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="text-xs font-semibold text-slate-700">Priority</label>
-                  <select
-                    value={newTaskPriority}
-                    onChange={(e) => setNewTaskPriority(e.target.value as any)}
-                    className="w-full mt-1 px-3 py-2 text-xs rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-600/25"
-                  >
-                    <option value="low">Low (10 XP)</option>
-                    <option value="medium">Medium (10 XP)</option>
-                    <option value="high">High (20 XP)</option>
-                    <option value="urgent">Urgent (20 XP)</option>
-                  </select>
-                </div>
-
-                <div className="flex flex-col justify-end pb-1">
-                  <label className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer select-none">
-                    <input
-                      type="checkbox"
-                      checked={newTaskReqVerify}
-                      onChange={(e) => setNewTaskReqVerify(e.target.checked)}
-                      className="rounded text-[#0b6b4d] focus:ring-emerald-600"
-                    />
-                    <span className="font-medium">Require review before XP</span>
-                  </label>
-                </div>
-              </div>
-
-              <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
-                <button
-                  type="button"
-                  onClick={() => setShowNewTaskModal(false)}
-                  className="px-3.5 py-2 text-xs font-medium rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="px-4 py-2 text-xs font-semibold rounded-xl bg-[#0b6b4d] text-white hover:bg-[#08543c]"
-                >
-                  Create task
-                </button>
-              </div>
-            </form>
+      <Modal
+        isOpen={showNewTaskModal}
+        onClose={() => setShowNewTaskModal(false)}
+        maxWidth="lg"
+        icon={<Plus className="w-4 h-4" />}
+        title="New Chapter Task"
+        subtitle="Create an actionable item and set XP priority"
+        footer={
+          <>
+            <button
+              type="button"
+              onClick={() => setShowNewTaskModal(false)}
+              className="px-4 py-2 text-xs font-medium rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              form="dashboard-create-task-form"
+              className="px-4 py-2 text-xs font-semibold rounded-xl bg-[#0b6b4d] text-white hover:bg-[#08543c] shadow-xs"
+            >
+              Create task
+            </button>
+          </>
+        }
+      >
+        <form id="dashboard-create-task-form" onSubmit={handleCreateTask} className="flex flex-col gap-3.5">
+          <div>
+            <label className="text-xs font-semibold text-slate-700">Title *</label>
+            <input
+              type="text"
+              required
+              value={newTaskTitle}
+              onChange={(e) => setNewTaskTitle(e.target.value)}
+              placeholder="e.g. Coordinate tree saplings delivery with CRDA"
+              className="w-full mt-1.5 px-3.5 py-2.5 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600"
+            />
           </div>
-        </div>
-      )}
+
+          <div>
+            <label className="text-xs font-semibold text-slate-700">Details (optional)</label>
+            <textarea
+              rows={3}
+              value={newTaskDesc}
+              onChange={(e) => setNewTaskDesc(e.target.value)}
+              placeholder="Add context, links, or deliverables..."
+              className="w-full mt-1.5 px-3.5 py-2.5 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 items-end">
+            <div>
+              <label className="text-xs font-semibold text-slate-700">Priority</label>
+              <select
+                value={newTaskPriority}
+                onChange={(e) => setNewTaskPriority(e.target.value as any)}
+                className="w-full mt-1.5 px-3.5 py-2.5 text-xs rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-600/20"
+              >
+                <option value="low">Low (10 XP)</option>
+                <option value="medium">Medium (10 XP)</option>
+                <option value="high">High (20 XP)</option>
+                <option value="urgent">Urgent (20 XP)</option>
+              </select>
+            </div>
+
+            <label className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50/70 text-xs text-slate-700 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={newTaskReqVerify}
+                onChange={(e) => setNewTaskReqVerify(e.target.checked)}
+                className="rounded text-[#0b6b4d] focus:ring-emerald-600"
+              />
+              <span className="font-medium">Require review before XP</span>
+            </label>
+          </div>
+        </form>
+      </Modal>
 
       {/* QR Pass Modal */}
-      {showQRModal && (
-        <div
-          onClick={() => setShowQRModal(false)}
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/50 backdrop-blur-[2px] animate-backdrop"
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="relative max-w-md w-full animate-modal-pop"
-          >
-            <button
-              onClick={() => setShowQRModal(false)}
-              className="absolute -top-3 -right-2 sm:-right-3 z-10 w-8 h-8 rounded-full bg-slate-900 text-white flex items-center justify-center hover:bg-slate-800 shadow-md transition-transform hover:scale-105"
-              title="Close Pass"
-            >
-              <X className="w-4 h-4" />
-            </button>
-            <MemberQRCard user={user} bureauPositions={userBureauPositions} />
-          </div>
-        </div>
-      )}
+      <Modal
+        isOpen={showQRModal}
+        onClose={() => setShowQRModal(false)}
+        maxWidth="md"
+        icon={<QrCode className="w-4 h-4" />}
+        title="Member Attendance Pass"
+        subtitle="Present at physical sessions for instant check-in"
+      >
+        <MemberQRCard user={user} bureauPositions={userBureauPositions} />
+      </Modal>
     </AppShell>
   );
 }

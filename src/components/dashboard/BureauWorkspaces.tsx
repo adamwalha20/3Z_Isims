@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { useAuth, ActiveBureauPosition } from '@/lib/auth-context';
+import Modal from '@/components/ui/Modal';
 import {
   TrendingUp,
   TrendingDown,
@@ -197,59 +198,56 @@ export function VicePresidentCockpit() {
         </div>
       )}
 
-      {showCoordModal && (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/40 backdrop-blur-[2px] animate-backdrop">
-          <div className="bg-white rounded-t-3xl sm:rounded-2xl p-5 w-full max-w-md shadow-2xl border border-slate-200 flex flex-col gap-3.5 animate-sheet-up sm:animate-modal-pop pb-safe">
-            <div className="flex items-center justify-between">
-              <h3 className="text-sm font-bold text-slate-900">Log Executive Follow-up</h3>
-              <button
-                onClick={() => setShowCoordModal(false)}
-                className="w-7 h-7 rounded-full hover:bg-slate-100 flex items-center justify-center text-slate-400"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <form onSubmit={handleCreateFollowUp} className="flex flex-col gap-3">
-              <div>
-                <label className="text-xs font-semibold text-slate-700">Resolution or action title</label>
-                <input
-                  type="text"
-                  required
-                  value={decTitle}
-                  onChange={(e) => setDecTitle(e.target.value)}
-                  placeholder="e.g. Finalize amphitheater booking with administration"
-                  className="w-full mt-1 px-3 py-2 text-xs rounded-xl border border-slate-200 focus:ring-2 focus:ring-emerald-600/25 focus:border-emerald-600 outline-none"
-                />
-              </div>
-              <div>
-                <label className="text-xs font-semibold text-slate-700">Notes</label>
-                <textarea
-                  rows={2}
-                  value={decDetails}
-                  onChange={(e) => setDecDetails(e.target.value)}
-                  placeholder="Context and responsible leads..."
-                  className="w-full mt-1 px-3 py-2 text-xs rounded-xl border border-slate-200 focus:ring-2 focus:ring-emerald-600/25 focus:border-emerald-600 outline-none"
-                />
-              </div>
-              <div className="flex justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setShowCoordModal(false)}
-                  className="px-3.5 py-2 rounded-xl text-xs font-medium text-slate-600 hover:bg-slate-100"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="px-4 py-2 rounded-xl text-xs font-semibold bg-[#0b6b4d] text-white hover:bg-[#08543c]"
-                >
-                  Save follow-up
-                </button>
-              </div>
-            </form>
+      <Modal
+        isOpen={showCoordModal}
+        onClose={() => setShowCoordModal(false)}
+        maxWidth="md"
+        icon={<Plus className="w-4 h-4" />}
+        title="Log Executive Follow-up"
+        subtitle="Track assembly resolutions and department deliverables"
+        footer={
+          <>
+            <button
+              type="button"
+              onClick={() => setShowCoordModal(false)}
+              className="px-4 py-2 rounded-xl border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              form="vp-followup-form"
+              className="px-4 py-2 rounded-xl text-xs font-semibold bg-[#0b6b4d] text-white hover:bg-[#08543c]"
+            >
+              Save follow-up
+            </button>
+          </>
+        }
+      >
+        <form id="vp-followup-form" onSubmit={handleCreateFollowUp} className="flex flex-col gap-3.5">
+          <div>
+            <label className="text-xs font-semibold text-slate-700">Resolution or action title *</label>
+            <input
+              type="text"
+              required
+              value={decTitle}
+              onChange={(e) => setDecTitle(e.target.value)}
+              placeholder="e.g. Finalize amphitheater booking with administration"
+              className="w-full mt-1.5 px-3.5 py-2.5 text-xs rounded-xl border border-slate-200 focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600 outline-none"
+            />
           </div>
-        </div>
-      )}
+          <div>
+            <label className="text-xs font-semibold text-slate-700">Notes</label>
+            <textarea
+              rows={3}
+              value={decDetails}
+              onChange={(e) => setDecDetails(e.target.value)}
+              placeholder="Context and responsible leads..."
+              className="w-full mt-1.5 px-3.5 py-2.5 text-xs rounded-xl border border-slate-200 focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600 outline-none"
+            />
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 }
@@ -437,104 +435,102 @@ export function TreasurerCockpit() {
         </div>
       )}
 
-      {showAddTxModal && (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/40 backdrop-blur-[2px] animate-backdrop">
-          <div className="bg-white rounded-t-3xl sm:rounded-2xl p-5 w-full max-w-md shadow-2xl border border-slate-200 flex flex-col gap-4 animate-sheet-up sm:animate-modal-pop pb-safe">
-            <div className="flex items-center justify-between">
-              <h3 className="text-sm font-bold text-slate-900">Record Treasury Entry</h3>
-              <button
-                onClick={() => setShowAddTxModal(false)}
-                className="w-7 h-7 rounded-full hover:bg-slate-100 flex items-center justify-center text-slate-400"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <form onSubmit={handleRecord} className="flex flex-col gap-3">
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() => setTxType('expense')}
-                  className={`py-2 rounded-xl text-xs font-semibold border transition-colors ${
-                    txType === 'expense'
-                      ? 'bg-rose-50 text-rose-800 border-rose-300'
-                      : 'border-slate-200 text-slate-600 hover:bg-slate-50'
-                  }`}
-                >
-                  Expense (-)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setTxType('income')}
-                  className={`py-2 rounded-xl text-xs font-semibold border transition-colors ${
-                    txType === 'income'
-                      ? 'bg-emerald-50 text-emerald-800 border-emerald-300'
-                      : 'border-slate-200 text-slate-600 hover:bg-slate-50'
-                  }`}
-                >
-                  Income (+)
-                </button>
-              </div>
-
-              <div>
-                <label className="text-xs font-semibold text-slate-700">Amount (TND)</label>
-                <input
-                  type="number"
-                  step="0.01"
-                  required
-                  value={amount}
-                  onChange={(e) => setAmount(e.target.value)}
-                  placeholder="250.00"
-                  className="w-full mt-1 px-3 py-2 text-xs rounded-xl border border-slate-200 focus:ring-2 focus:ring-emerald-600/25 outline-none"
-                />
-              </div>
-
-              <div>
-                <label className="text-xs font-semibold text-slate-700">Category</label>
-                <select
-                  value={category}
-                  onChange={(e) => setCategory(e.target.value)}
-                  className="w-full mt-1 px-3 py-2 text-xs rounded-xl border border-slate-200 bg-white focus:ring-2 focus:ring-emerald-600/25 outline-none"
-                >
-                  <option value="sponsorship">Sponsorship</option>
-                  <option value="university_subsidy">University Grant</option>
-                  <option value="logistics">Logistics & Printing</option>
-                  <option value="catering">Refreshments & Catering</option>
-                  <option value="equipment">Equipment & Sensors</option>
-                  <option value="misc">Other</option>
-                </select>
-              </div>
-
-              <div>
-                <label className="text-xs font-semibold text-slate-700">Description</label>
-                <input
-                  type="text"
-                  required
-                  value={desc}
-                  onChange={(e) => setDesc(e.target.value)}
-                  placeholder="e.g. Workshop banners & badges"
-                  className="w-full mt-1 px-3 py-2 text-xs rounded-xl border border-slate-200 focus:ring-2 focus:ring-emerald-600/25 outline-none"
-                />
-              </div>
-
-              <div className="flex justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setShowAddTxModal(false)}
-                  className="px-3.5 py-2 rounded-xl text-xs font-medium text-slate-600 hover:bg-slate-100"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-900 text-white hover:bg-slate-800"
-                >
-                  Save entry
-                </button>
-              </div>
-            </form>
+      <Modal
+        isOpen={showAddTxModal}
+        onClose={() => setShowAddTxModal(false)}
+        maxWidth="md"
+        icon={<Plus className="w-4 h-4" />}
+        title="Record Treasury Entry"
+        subtitle="Log an income or expense in the chapter ledger"
+        footer={
+          <>
+            <button
+              type="button"
+              onClick={() => setShowAddTxModal(false)}
+              className="px-4 py-2 rounded-xl border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              form="treasury-entry-form"
+              className="px-4 py-2 rounded-xl text-xs font-semibold bg-[#0b6b4d] text-white hover:bg-[#08543c]"
+            >
+              Save entry
+            </button>
+          </>
+        }
+      >
+        <form id="treasury-entry-form" onSubmit={handleRecord} className="flex flex-col gap-3.5">
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => setTxType('expense')}
+              className={`py-2.5 rounded-xl text-xs font-semibold border transition-colors ${
+                txType === 'expense'
+                  ? 'bg-rose-50 text-rose-800 border-rose-300'
+                  : 'border-slate-200 text-slate-600 hover:bg-slate-50'
+              }`}
+            >
+              Expense (-)
+            </button>
+            <button
+              type="button"
+              onClick={() => setTxType('income')}
+              className={`py-2.5 rounded-xl text-xs font-semibold border transition-colors ${
+                txType === 'income'
+                  ? 'bg-emerald-50 text-emerald-800 border-emerald-300'
+                  : 'border-slate-200 text-slate-600 hover:bg-slate-50'
+              }`}
+            >
+              Income (+)
+            </button>
           </div>
-        </div>
-      )}
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="text-xs font-semibold text-slate-700">Amount (TND) *</label>
+              <input
+                type="number"
+                step="0.01"
+                required
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+                placeholder="250.00"
+                className="w-full mt-1.5 px-3.5 py-2.5 text-xs rounded-xl border border-slate-200 focus:ring-2 focus:ring-emerald-600/20 outline-none"
+              />
+            </div>
+
+            <div>
+              <label className="text-xs font-semibold text-slate-700">Category</label>
+              <select
+                value={category}
+                onChange={(e) => setCategory(e.target.value)}
+                className="w-full mt-1.5 px-3.5 py-2.5 text-xs rounded-xl border border-slate-200 bg-white focus:ring-2 focus:ring-emerald-600/20 outline-none"
+              >
+                <option value="sponsorship">Sponsorship</option>
+                <option value="university_subsidy">University Grant</option>
+                <option value="logistics">Logistics & Printing</option>
+                <option value="catering">Refreshments & Catering</option>
+                <option value="equipment">Equipment & Sensors</option>
+                <option value="misc">Other</option>
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label className="text-xs font-semibold text-slate-700">Description *</label>
+            <input
+              type="text"
+              required
+              value={desc}
+              onChange={(e) => setDesc(e.target.value)}
+              placeholder="e.g. Workshop banners & badges"
+              className="w-full mt-1.5 px-3.5 py-2.5 text-xs rounded-xl border border-slate-200 focus:ring-2 focus:ring-emerald-600/20 outline-none"
+            />
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 }

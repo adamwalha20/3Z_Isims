@@ -25,6 +25,7 @@ import {
   AlertTriangle,
 } from 'lucide-react';
 import { canEditProject, canDeleteProject } from '@/lib/permissions/permission-checks';
+import Modal from '@/components/ui/Modal';
 
 export default function ProjectsPage() {
   const { user, activeRole, userBureauPositions, projects, addProject, editProject, deleteProject } = useAuth();
@@ -399,261 +400,229 @@ export default function ProjectsPage() {
         </div>
       </div>
 
-      {/* =========================================================================
-          PROPOSE PROJECT MODAL
-      ========================================================================= */}
-      {showProposeModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs">
-          <div className="bg-white rounded-3xl p-6 max-w-md w-full shadow-2xl border border-emerald-100 flex flex-col gap-4">
-            <div className="flex items-center justify-between">
-              <h3 className="font-extrabold text-base text-slate-900">Propose Chapter Project</h3>
-              <button
-                onClick={() => setShowProposeModal(false)}
-                className="text-slate-400 hover:text-slate-600 text-sm font-bold"
-              >
-                ✕
-              </button>
-            </div>
-
-            <form onSubmit={handleProposeProject} className="flex flex-col gap-3">
-              <div>
-                <label className="text-xs font-bold text-slate-600">Project Name</label>
-                <input
-                  type="text"
-                  required
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="e.g. Solar Smart Charging Station"
-                  className="w-full mt-1 px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-600"
-                />
-              </div>
-
-              <div>
-                <label className="text-xs font-bold text-slate-600">Description & Goals</label>
-                <textarea
-                  rows={3}
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  placeholder="Outline the climate impact, student participation, and timeline."
-                  className="w-full mt-1 px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-600"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="text-xs font-bold text-slate-600">Budget Pool (TND)</label>
-                  <input
-                    type="number"
-                    value={budget}
-                    onChange={(e) => setBudget(e.target.value)}
-                    className="w-full mt-1 px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-600"
-                  />
-                </div>
-                <div>
-                  <label className="text-xs font-bold text-slate-600">Target Completion</label>
-                  <input
-                    type="date"
-                    value={dueDate}
-                    onChange={(e) => setDueDate(e.target.value)}
-                    className="w-full mt-1 px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-600"
-                  />
-                </div>
-              </div>
-
-              <div className="flex justify-end gap-2 pt-3">
-                <button
-                  type="button"
-                  onClick={() => setShowProposeModal(false)}
-                  className="px-4 py-2 text-xs font-bold rounded-xl border border-slate-200 hover:bg-slate-50"
-                >
-                  {t('common.cancel')}
-                </button>
-                <button
-                  type="submit"
-                  className="px-4 py-2 text-xs font-bold rounded-xl bg-emerald-700 text-white hover:bg-emerald-800"
-                >
-                  {t('common.submit')}
-                </button>
-              </div>
-            </form>
+      {/* Propose Project Modal */}
+      <Modal
+        isOpen={showProposeModal}
+        onClose={() => setShowProposeModal(false)}
+        maxWidth="lg"
+        icon={<Rocket className="w-4 h-4" />}
+        title="Propose Chapter Project"
+        subtitle="Share a new student initiative, goals, and estimated budget"
+        footer={
+          <>
+            <button
+              type="button"
+              onClick={() => setShowProposeModal(false)}
+              className="px-4 py-2 text-xs font-medium rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+            >
+              {t('common.cancel')}
+            </button>
+            <button
+              type="submit"
+              form="propose-project-form"
+              className="px-4 py-2 text-xs font-semibold rounded-xl bg-[#0b6b4d] text-white hover:bg-[#08543c]"
+            >
+              {t('common.submit')}
+            </button>
+          </>
+        }
+      >
+        <form id="propose-project-form" onSubmit={handleProposeProject} className="flex flex-col gap-3.5">
+          <div>
+            <label className="text-xs font-semibold text-slate-700">Project name *</label>
+            <input
+              type="text"
+              required
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="e.g. Solar Smart Charging Station"
+              className="w-full mt-1 px-3.5 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-[#0b6b4d]"
+            />
           </div>
-        </div>
-      )}
 
-      {/* Edit Project Modal */}
-      {editingProject && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs">
-          <div className="bg-white rounded-3xl p-6 max-w-md w-full shadow-2xl border border-slate-200 flex flex-col gap-4 animate-in fade-in zoom-in-95 max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-800 flex items-center justify-center">
-                  <Pencil className="w-4 h-4" />
-                </div>
-                <div>
-                  <h3 className="font-extrabold text-sm text-slate-900">Edit Project</h3>
-                  <p className="text-[11px] text-slate-500">Tracked modification with audit logging</p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setEditingProject(null)}
-                className="text-slate-400 hover:text-slate-600 font-bold text-sm p-1 rounded-lg"
-              >
-                ✕
-              </button>
-            </div>
-
-            <form onSubmit={handleSaveEdit} className="flex flex-col gap-3.5">
-              <div>
-                <label className="text-xs font-bold text-slate-700">Project Name *</label>
-                <input
-                  type="text"
-                  required
-                  value={editName}
-                  onChange={(e) => setEditName(e.target.value)}
-                  className="w-full mt-1 px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-600 font-medium"
-                />
-              </div>
-
-              <div>
-                <label className="text-xs font-bold text-slate-700">Description</label>
-                <textarea
-                  rows={2}
-                  value={editDesc}
-                  onChange={(e) => setEditDesc(e.target.value)}
-                  className="w-full mt-1 px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-600 font-medium"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="text-xs font-bold text-slate-700">Status</label>
-                  <select
-                    value={editStatus}
-                    onChange={(e) => setEditStatus(e.target.value as any)}
-                    className="w-full mt-1 px-3 py-2 text-xs rounded-xl border border-slate-200 font-medium bg-white"
-                  >
-                    <option value="planning">In Planning</option>
-                    <option value="active">Active</option>
-                    <option value="completed">Completed</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="text-xs font-bold text-slate-700">Budget (TND)</label>
-                  <input
-                    type="number"
-                    value={editBudget}
-                    onChange={(e) => setEditBudget(e.target.value)}
-                    className="w-full mt-1 px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-600 font-medium"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="text-xs font-bold text-slate-700">Due Date</label>
-                <input
-                  type="date"
-                  value={editDueDate}
-                  onChange={(e) => setEditDueDate(e.target.value)}
-                  className="w-full mt-1 px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-600 font-medium"
-                />
-              </div>
-
-              <div className="pt-2 border-t border-slate-100">
-                <label className="text-xs font-bold text-slate-800 flex items-center justify-between">
-                  <span>Reason for Changes *</span>
-                  <span className="text-[10px] text-amber-800 font-semibold bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200">Required Audit Log</span>
-                </label>
-                <textarea
-                  rows={2}
-                  required
-                  value={editReason}
-                  onChange={(e) => setEditReason(e.target.value)}
-                  placeholder="e.g. Budget increase / Updated delivery roadmap."
-                  className="w-full mt-1 px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-600 font-medium"
-                />
-              </div>
-
-              <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
-                <button
-                  type="button"
-                  onClick={() => setEditingProject(null)}
-                  className="px-4 py-2 text-xs font-bold rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 transition-colors"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={isSavingEdit || !editReason.trim()}
-                  className="px-4 py-2 text-xs font-bold rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white transition-all shadow-xs disabled:opacity-50 flex items-center gap-1.5"
-                >
-                  {isSavingEdit ? 'Saving...' : 'Save & Log Changes'}
-                </button>
-              </div>
-            </form>
+          <div>
+            <label className="text-xs font-semibold text-slate-700">Description & goals</label>
+            <textarea
+              rows={3}
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="Outline the scope, student participation, and timeline..."
+              className="w-full mt-1 px-3.5 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-[#0b6b4d]"
+            />
           </div>
-        </div>
-      )}
 
-      {/* Delete Project Modal (Soft-delete to Recycle Bin) */}
-      {deletingProject && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs">
-          <div className="bg-white rounded-3xl p-6 max-w-md w-full shadow-2xl border border-slate-200 flex flex-col gap-4 animate-in fade-in zoom-in-95">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-2xl bg-rose-50 text-rose-700 flex items-center justify-center shrink-0 border border-rose-100">
-                <Trash2 className="w-5 h-5 text-rose-600" />
-              </div>
-              <div>
-                <h3 className="font-extrabold text-sm text-slate-900">Move Project to Recycle Bin</h3>
-                <p className="text-[11px] text-slate-500">Non-destructive soft-delete with full recovery</p>
-              </div>
-            </div>
-
-            <div className="p-3.5 rounded-2xl bg-rose-50/70 border border-rose-200/80 text-rose-950 text-xs flex flex-col gap-1.5">
-              <div className="flex items-center gap-1.5 font-bold text-rose-900">
-                <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
-                <span>Permanent Preservation Guaranteed</span>
-              </div>
-              <p className="text-[11px] leading-relaxed text-rose-900/80">
-                Project <strong>{deletingProject.name}</strong> will be moved to the Recycle Bin. Associated tasks, member contributions, and micro-grant records remain safely preserved and can be restored at any time by an administrator.
-              </p>
-            </div>
-
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="text-xs font-bold text-slate-800 flex items-center justify-between">
-                <span>Reason for Deletion *</span>
-                <span className="text-[10px] text-rose-700 font-semibold bg-rose-50 px-1.5 py-0.5 rounded border border-rose-200">Required</span>
-              </label>
-              <textarea
-                rows={2}
-                required
-                value={deleteReason}
-                onChange={(e) => setDeleteReason(e.target.value)}
-                placeholder="e.g. Budget reallocation / Cycle concluded."
-                className="w-full mt-1.5 px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-rose-500 font-medium"
+              <label className="text-xs font-semibold text-slate-700">Estimated budget (TND)</label>
+              <input
+                type="number"
+                value={budget}
+                onChange={(e) => setBudget(e.target.value)}
+                className="w-full mt-1 px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-[#0b6b4d]"
               />
             </div>
-
-            <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
-              <button
-                type="button"
-                onClick={() => setDeletingProject(null)}
-                className="px-4 py-2 text-xs font-bold rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 transition-colors"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={handleConfirmDelete}
-                disabled={isDeletingProject || !deleteReason.trim()}
-                className="px-4 py-2 text-xs font-bold rounded-xl bg-rose-600 hover:bg-rose-700 text-white transition-all shadow-xs disabled:opacity-50 flex items-center gap-1.5"
-              >
-                {isDeletingProject ? 'Deleting...' : 'Move to Recycle Bin'}
-              </button>
+            <div>
+              <label className="text-xs font-semibold text-slate-700">Target completion</label>
+              <input
+                type="date"
+                value={dueDate}
+                onChange={(e) => setDueDate(e.target.value)}
+                className="w-full mt-1 px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-[#0b6b4d]"
+              />
             </div>
           </div>
+        </form>
+      </Modal>
+
+      {/* Edit Project Modal */}
+      <Modal
+        isOpen={Boolean(editingProject)}
+        onClose={() => setEditingProject(null)}
+        maxWidth="lg"
+        icon={<Pencil className="w-4 h-4" />}
+        title="Edit Project"
+        subtitle="Updates are recorded in the club activity log"
+        footer={
+          <>
+            <button
+              type="button"
+              onClick={() => setEditingProject(null)}
+              className="px-4 py-2 text-xs font-medium rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              form="edit-project-form"
+              disabled={isSavingEdit || !editReason.trim()}
+              className="px-4 py-2 text-xs font-semibold rounded-xl bg-[#0b6b4d] hover:bg-[#08543c] text-white disabled:opacity-50"
+            >
+              {isSavingEdit ? 'Saving...' : 'Save changes'}
+            </button>
+          </>
+        }
+      >
+        <form id="edit-project-form" onSubmit={handleSaveEdit} className="flex flex-col gap-3.5">
+          <div>
+            <label className="text-xs font-semibold text-slate-700">Project name *</label>
+            <input
+              type="text"
+              required
+              value={editName}
+              onChange={(e) => setEditName(e.target.value)}
+              className="w-full mt-1 px-3.5 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-[#0b6b4d]"
+            />
+          </div>
+
+          <div>
+            <label className="text-xs font-semibold text-slate-700">Description</label>
+            <textarea
+              rows={2}
+              value={editDesc}
+              onChange={(e) => setEditDesc(e.target.value)}
+              className="w-full mt-1 px-3.5 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-[#0b6b4d]"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label className="text-xs font-semibold text-slate-700">Status</label>
+              <select
+                value={editStatus}
+                onChange={(e) => setEditStatus(e.target.value as any)}
+                className="w-full mt-1 px-3 py-2 text-xs rounded-xl border border-slate-200 bg-white"
+              >
+                <option value="planning">In Planning</option>
+                <option value="active">Active</option>
+                <option value="completed">Completed</option>
+              </select>
+            </div>
+            <div>
+              <label className="text-xs font-semibold text-slate-700">Budget (TND)</label>
+              <input
+                type="number"
+                value={editBudget}
+                onChange={(e) => setEditBudget(e.target.value)}
+                className="w-full mt-1 px-3 py-2 text-xs rounded-xl border border-slate-200"
+              />
+            </div>
+            <div>
+              <label className="text-xs font-semibold text-slate-700">Target date</label>
+              <input
+                type="date"
+                value={editDueDate}
+                onChange={(e) => setEditDueDate(e.target.value)}
+                className="w-full mt-1 px-3 py-2 text-xs rounded-xl border border-slate-200"
+              />
+            </div>
+          </div>
+
+          <div className="pt-2 border-t border-slate-100">
+            <label className="text-xs font-semibold text-slate-800 flex items-center justify-between">
+              <span>Reason for changes *</span>
+              <span className="text-[10px] text-amber-800 font-medium bg-amber-50 px-1.5 py-0.5 rounded">Audit note</span>
+            </label>
+            <textarea
+              rows={2}
+              required
+              value={editReason}
+              onChange={(e) => setEditReason(e.target.value)}
+              placeholder="e.g. Updated budget or target completion date"
+              className="w-full mt-1 px-3.5 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-[#0b6b4d]"
+            />
+          </div>
+        </form>
+      </Modal>
+
+      {/* Delete Project Modal */}
+      <Modal
+        isOpen={Boolean(deletingProject)}
+        onClose={() => setDeletingProject(null)}
+        maxWidth="md"
+        icon={<Trash2 className="w-4 h-4 text-rose-600" />}
+        title="Move Project to Recycle Bin"
+        subtitle="Can be restored anytime by an administrator"
+        footer={
+          <>
+            <button
+              type="button"
+              onClick={() => setDeletingProject(null)}
+              className="px-4 py-2 text-xs font-medium rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={handleConfirmDelete}
+              disabled={isDeletingProject || !deleteReason.trim()}
+              className="px-4 py-2 text-xs font-semibold rounded-xl bg-rose-600 hover:bg-rose-700 text-white disabled:opacity-50"
+            >
+              {isDeletingProject ? 'Moving...' : 'Move to Recycle Bin'}
+            </button>
+          </>
+        }
+      >
+        <div className="flex flex-col gap-3.5">
+          <div className="p-3.5 rounded-xl bg-rose-50/70 border border-rose-200/80 text-rose-950 text-xs flex items-start gap-2">
+            <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+            <p className="text-[11.5px] leading-relaxed text-rose-900">
+              <strong>{deletingProject?.name}</strong> will be archived in the Recycle Bin. Associated tasks and records remain preserved.
+            </p>
+          </div>
+
+          <div>
+            <label className="text-xs font-semibold text-slate-800">Reason *</label>
+            <textarea
+              rows={2}
+              required
+              value={deleteReason}
+              onChange={(e) => setDeleteReason(e.target.value)}
+              placeholder="e.g. Cycle concluded or merged with another initiative"
+              className="w-full mt-1.5 px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-rose-500"
+            />
+          </div>
         </div>
-      )}
+      </Modal>
     </AppShell>
   );
 }

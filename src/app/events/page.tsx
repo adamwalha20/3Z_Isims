@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import AppShell from '@/components/layout/AppShell';
+import Modal from '@/components/ui/Modal';
 import { useAuth } from '@/lib/auth-context';
 import { useTranslation } from '@/lib/i18n/context';
 import { EventItem, Meeting } from '@/types/database.types';
@@ -1326,158 +1327,164 @@ export default function EventsPage() {
       )}
 
       {/* Edit Event Modal */}
-      {isEditModalOpen && editingEvent && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-          <div className="bg-white rounded-3xl p-6 max-w-lg w-full shadow-2xl flex flex-col gap-4 animate-in zoom-in-95 duration-150">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-xl bg-emerald-100 flex items-center justify-center text-emerald-800">
-                  <Pencil className="w-4 h-4" />
-                </div>
-                <h3 className="font-extrabold text-base text-slate-900">{t('events.editEvent')}</h3>
-              </div>
-              <button
-                onClick={() => {
-                  setIsEditModalOpen(false);
-                  setEditingEvent(null);
-                }}
-                className="p-1 rounded-lg text-slate-400 hover:text-slate-600"
-              >
-                <X className="w-5 h-5" />
-              </button>
+      <Modal
+        isOpen={Boolean(isEditModalOpen && editingEvent)}
+        onClose={() => {
+          setIsEditModalOpen(false);
+          setEditingEvent(null);
+        }}
+        maxWidth="xl"
+        icon={<Pencil className="w-4 h-4" />}
+        title={t('events.editEvent')}
+        subtitle="Changes are logged in the immutable audit trail"
+        footer={
+          <>
+            <button
+              type="button"
+              onClick={() => {
+                setIsEditModalOpen(false);
+                setEditingEvent(null);
+              }}
+              disabled={isSavingEdit}
+              className="px-4 py-2 rounded-xl border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors"
+            >
+              {t('events.cancel')}
+            </button>
+            <button
+              type="button"
+              onClick={handleSaveEdit}
+              disabled={isSavingEdit || !editForm.title.trim() || !editForm.reason.trim()}
+              className="px-4 py-2 rounded-xl bg-[#0b6b4d] hover:bg-[#08543c] text-white text-xs font-semibold transition-colors shadow-xs disabled:opacity-50"
+            >
+              {isSavingEdit ? 'Saving...' : t('events.saveChangesBtn')}
+            </button>
+          </>
+        }
+      >
+        <div className="flex flex-col gap-3.5">
+          <div>
+            <label className="text-xs font-semibold text-slate-700 block mb-1.5">Title *</label>
+            <input
+              type="text"
+              value={editForm.title}
+              onChange={(e) => setEditForm((p) => ({ ...p, title: e.target.value }))}
+              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600 outline-none"
+            />
+          </div>
+
+          <div>
+            <label className="text-xs font-semibold text-slate-700 block mb-1.5">Description</label>
+            <textarea
+              rows={3}
+              value={editForm.description}
+              onChange={(e) => setEditForm((p) => ({ ...p, description: e.target.value }))}
+              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600 outline-none resize-none"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div>
+              <label className="text-xs font-semibold text-slate-700 block mb-1.5">Location / Venue</label>
+              <input
+                type="text"
+                value={editForm.location}
+                onChange={(e) => setEditForm((p) => ({ ...p, location: e.target.value }))}
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600 outline-none"
+              />
             </div>
-
-            <div className="flex flex-col gap-3 max-h-[70vh] overflow-y-auto px-1">
-              <div>
-                <label className="text-xs font-bold text-slate-700 block mb-1">Title</label>
-                <input
-                  type="text"
-                  value={editForm.title}
-                  onChange={(e) => setEditForm((p) => ({ ...p, title: e.target.value }))}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-emerald-500 outline-none"
-                />
-              </div>
-
-              <div>
-                <label className="text-xs font-bold text-slate-700 block mb-1">Description</label>
-                <textarea
-                  rows={3}
-                  value={editForm.description}
-                  onChange={(e) => setEditForm((p) => ({ ...p, description: e.target.value }))}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-emerald-500 outline-none resize-none"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="text-xs font-bold text-slate-700 block mb-1">Location / Venue</label>
-                  <input
-                    type="text"
-                    value={editForm.location}
-                    onChange={(e) => setEditForm((p) => ({ ...p, location: e.target.value }))}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-emerald-500 outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="text-xs font-bold text-slate-700 block mb-1">Capacity</label>
-                  <input
-                    type="number"
-                    value={editForm.capacity}
-                    onChange={(e) => setEditForm((p) => ({ ...p, capacity: Number(e.target.value) }))}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-emerald-500 outline-none"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="text-xs font-bold text-slate-700 block mb-1">Start Time</label>
-                  <input
-                    type="datetime-local"
-                    value={editForm.starts_at}
-                    onChange={(e) => setEditForm((p) => ({ ...p, starts_at: e.target.value }))}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-emerald-500 outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="text-xs font-bold text-slate-700 block mb-1">End Time</label>
-                  <input
-                    type="datetime-local"
-                    value={editForm.ends_at}
-                    onChange={(e) => setEditForm((p) => ({ ...p, ends_at: e.target.value }))}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-emerald-500 outline-none"
-                  />
-                </div>
-              </div>
-
-              <div className="p-3 bg-amber-50 rounded-2xl border border-amber-200">
-                <label className="text-xs font-extrabold text-amber-900 block mb-1">
-                  {t('events.editReasonLabel')}
-                </label>
-                <input
-                  type="text"
-                  required
-                  placeholder={t('events.editReasonPlaceholder')}
-                  value={editForm.reason}
-                  onChange={(e) => setEditForm((p) => ({ ...p, reason: e.target.value }))}
-                  className="w-full px-3 py-2 rounded-xl border border-amber-300 bg-white text-xs text-slate-900 outline-none focus:ring-2 focus:ring-amber-500"
-                />
-                <p className="text-[10px] text-amber-800 mt-1">
-                  This reason will be permanently recorded in the immutable audit log with your signature snapshot.
-                </p>
-              </div>
-            </div>
-
-            <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
-              <button
-                onClick={() => {
-                  setIsEditModalOpen(false);
-                  setEditingEvent(null);
-                }}
-                disabled={isSavingEdit}
-                className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-50 transition-colors"
-              >
-                {t('events.cancel')}
-              </button>
-              <button
-                onClick={handleSaveEdit}
-                disabled={isSavingEdit || !editForm.title.trim() || !editForm.reason.trim()}
-                className="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold transition-colors shadow-xs disabled:opacity-50"
-              >
-                {isSavingEdit ? 'Saving...' : t('events.saveChangesBtn')}
-              </button>
+            <div>
+              <label className="text-xs font-semibold text-slate-700 block mb-1.5">Capacity</label>
+              <input
+                type="number"
+                value={editForm.capacity}
+                onChange={(e) => setEditForm((p) => ({ ...p, capacity: Number(e.target.value) }))}
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600 outline-none"
+              />
             </div>
           </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div>
+              <label className="text-xs font-semibold text-slate-700 block mb-1.5">Start Time</label>
+              <input
+                type="datetime-local"
+                value={editForm.starts_at}
+                onChange={(e) => setEditForm((p) => ({ ...p, starts_at: e.target.value }))}
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600 outline-none"
+              />
+            </div>
+            <div>
+              <label className="text-xs font-semibold text-slate-700 block mb-1.5">End Time</label>
+              <input
+                type="datetime-local"
+                value={editForm.ends_at}
+                onChange={(e) => setEditForm((p) => ({ ...p, ends_at: e.target.value }))}
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600 outline-none"
+              />
+            </div>
+          </div>
+
+          <div className="p-3.5 bg-amber-50/80 rounded-xl border border-amber-200/80">
+            <label className="text-xs font-bold text-amber-900 block mb-1.5">
+              {t('events.editReasonLabel')}
+            </label>
+            <input
+              type="text"
+              required
+              placeholder={t('events.editReasonPlaceholder')}
+              value={editForm.reason}
+              onChange={(e) => setEditForm((p) => ({ ...p, reason: e.target.value }))}
+              className="w-full px-3.5 py-2 rounded-xl border border-amber-300 bg-white text-xs text-slate-900 outline-none focus:ring-2 focus:ring-amber-500/30"
+            />
+            <p className="text-[10.5px] text-amber-800 mt-1.5">
+              This reason will be permanently recorded in the immutable audit log with your signature snapshot.
+            </p>
+          </div>
         </div>
-      )}
+      </Modal>
 
       {/* Delete Event Modal */}
-      {isDeleteModalOpen && deletingEvent && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-          <div className="bg-white rounded-3xl p-6 max-w-md w-full shadow-2xl flex flex-col gap-4 animate-in zoom-in-95 duration-150">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-xl bg-rose-100 flex items-center justify-center text-rose-700">
-                  <Trash2 className="w-4 h-4" />
-                </div>
-                <h3 className="font-extrabold text-base text-slate-900">{t('events.deleteConfirmTitle')}</h3>
-              </div>
-              <button
-                onClick={() => {
-                  setIsDeleteModalOpen(false);
-                  setDeletingEvent(null);
-                }}
-                className="p-1 rounded-lg text-slate-400 hover:text-slate-600"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <p className="text-xs text-slate-600">
+      <Modal
+        isOpen={Boolean(isDeleteModalOpen && deletingEvent)}
+        onClose={() => {
+          setIsDeleteModalOpen(false);
+          setDeletingEvent(null);
+        }}
+        maxWidth="md"
+        icon={<Trash2 className="w-4 h-4 text-rose-600" />}
+        title={t('events.deleteConfirmTitle')}
+        subtitle="Non-destructive soft-delete to Recycle Bin"
+        footer={
+          <>
+            <button
+              type="button"
+              onClick={() => {
+                setIsDeleteModalOpen(false);
+                setDeletingEvent(null);
+              }}
+              disabled={isDeleting}
+              className="px-4 py-2 rounded-xl border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors"
+            >
+              {t('events.cancel')}
+            </button>
+            <button
+              type="button"
+              onClick={handleConfirmDelete}
+              disabled={isDeleting || !deleteReason.trim()}
+              className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold transition-colors shadow-xs disabled:opacity-50"
+            >
+              {isDeleting ? 'Deleting...' : t('events.confirmDeleteBtn')}
+            </button>
+          </>
+        }
+      >
+        {deletingEvent && (
+          <div className="flex flex-col gap-3.5">
+            <p className="text-xs text-slate-600 leading-relaxed">
               {t('events.deleteConfirmDesc')}
             </p>
 
-            <div className="p-3 bg-slate-50 rounded-2xl border border-slate-200 text-xs">
+            <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200/80 text-xs">
               <p className="font-bold text-slate-900">{deletingEvent.title}</p>
               <p className="text-slate-500 text-[11px] mt-0.5">
                 {formatDate(deletingEvent.starts_at, { month: 'short', day: 'numeric', year: 'numeric' })} • {deletingEvent.location}
@@ -1485,7 +1492,7 @@ export default function EventsPage() {
             </div>
 
             <div>
-              <label className="text-xs font-extrabold text-slate-800 block mb-1">
+              <label className="text-xs font-semibold text-slate-800 block mb-1.5">
                 {t('events.deleteReasonLabel')}
               </label>
               <textarea
@@ -1494,66 +1501,48 @@ export default function EventsPage() {
                 placeholder={t('events.deleteReasonPlaceholder')}
                 value={deleteReason}
                 onChange={(e) => setDeleteReason(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border border-rose-300 text-xs outline-none focus:ring-2 focus:ring-rose-500 resize-none"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-rose-300 text-xs outline-none focus:ring-2 focus:ring-rose-500/20 resize-none"
               />
-              <p className="text-[10px] text-slate-500 mt-1">
+              <p className="text-[10.5px] text-slate-500 mt-1.5">
                 Soft-deleted items can be inspected or restored from the <Link href="/admin/recycle-bin" className="underline font-bold text-slate-700">Recycle Bin</Link>.
               </p>
             </div>
-
-            <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
-              <button
-                onClick={() => {
-                  setIsDeleteModalOpen(false);
-                  setDeletingEvent(null);
-                }}
-                disabled={isDeleting}
-                className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-50 transition-colors"
-              >
-                {t('events.cancel')}
-              </button>
-              <button
-                onClick={handleConfirmDelete}
-                disabled={isDeleting || !deleteReason.trim()}
-                className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition-colors shadow-xs disabled:opacity-50"
-              >
-                {isDeleting ? 'Deleting...' : t('events.confirmDeleteBtn')}
-              </button>
-            </div>
           </div>
-        </div>
-      )}
+        )}
+      </Modal>
 
       {/* QR Pass Modal */}
-      {showQRPass && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-          <div className="bg-white rounded-3xl p-6 max-w-sm w-full shadow-2xl flex flex-col items-center gap-4 text-center animate-in zoom-in-95 duration-150">
-            <h3 className="font-extrabold text-base text-slate-900">{t('events.fastCheckInPass')}</h3>
-            <p className="text-xs text-slate-500">
-              {t('events.fastCheckInDesc')}
-            </p>
+      <Modal
+        isOpen={showQRPass}
+        onClose={() => setShowQRPass(false)}
+        maxWidth="sm"
+        icon={<QrCode className="w-4 h-4" />}
+        title={t('events.fastCheckInPass')}
+        subtitle={t('events.fastCheckInDesc')}
+        footer={
+          <button
+            type="button"
+            onClick={() => setShowQRPass(false)}
+            className="w-full py-2.5 rounded-xl bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 transition-colors shadow-xs"
+          >
+            {t('events.done')}
+          </button>
+        }
+      >
+        <div className="flex flex-col items-center gap-3.5 text-center py-1">
+          <div className="p-4 bg-emerald-50 rounded-2xl border border-emerald-200 shadow-inner">
+            <QrCode className="w-48 h-48 text-emerald-900" />
+          </div>
 
-            <div className="p-4 bg-emerald-50 rounded-2xl border border-emerald-200 shadow-inner">
-              <QrCode className="w-52 h-52 text-emerald-900" />
-            </div>
-
-            <div className="flex flex-col items-center gap-0.5">
-              <span className="font-bold text-sm text-slate-900">{user?.full_name || 'Active Member'}</span>
-              <span className="font-mono text-xs text-slate-500">{user?.student_id || 'ISIMS-2026-8891'}</span>
-              <span className="font-mono text-[10px] text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded-md mt-1 font-semibold">
-                PASS-{passEvent?.id?.toUpperCase() || 'EVT'}-{user?.id?.slice(-4) || 'ISIMS'}
-              </span>
-            </div>
-
-            <button
-              onClick={() => setShowQRPass(false)}
-              className="w-full py-2.5 rounded-xl bg-slate-900 text-white text-xs font-bold hover:bg-slate-800 transition-colors shadow-xs"
-            >
-              {t('events.done')}
-            </button>
+          <div className="flex flex-col items-center gap-0.5">
+            <span className="font-bold text-sm text-slate-900">{user?.full_name || 'Active Member'}</span>
+            <span className="font-mono text-xs text-slate-500">{user?.student_id || 'ISIMS-2026-8891'}</span>
+            <span className="font-mono text-[10px] text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded-md mt-1 font-semibold">
+              PASS-{passEvent?.id?.toUpperCase() || 'EVT'}-{user?.id?.slice(-4) || 'ISIMS'}
+            </span>
           </div>
         </div>
-      )}
+      </Modal>
     </AppShell>
   );
 }

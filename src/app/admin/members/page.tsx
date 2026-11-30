@@ -6,6 +6,7 @@ import AppShell from '@/components/layout/AppShell';
 import { useAuth } from '@/lib/auth-context';
 import { useTranslation } from '@/lib/i18n/context';
 import { getSafeAvatar } from '@/lib/constants/avatars';
+import Modal from '@/components/ui/Modal';
 import {
   UserCheck,
   Check,
@@ -492,67 +493,81 @@ export default function AdminMembersManagementPage() {
         {/* =========================================================================
             ACTION CONFIRMATION & JUSTIFICATION MODAL
         ========================================================================= */}
-        {selectedMember && actionType && actionType !== 'history' && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-            <div className="bg-white rounded-3xl p-6 max-w-md w-full shadow-2xl flex flex-col gap-4 animate-in zoom-in-95 duration-150">
-              <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                <div className="flex items-center gap-2">
-                  <div
-                    className={`w-8 h-8 rounded-xl flex items-center justify-center ${actionType === 'delete' || actionType === 'remove'
-                        ? 'bg-rose-100 text-rose-700'
-                        : actionType === 'suspend'
-                          ? 'bg-purple-100 text-purple-700'
-                          : 'bg-emerald-100 text-emerald-700'
-                      }`}
-                  >
-                    {actionType === 'delete' ? (
-                      <Trash2 className="w-4 h-4" />
-                    ) : actionType === 'remove' ? (
-                      <UserX className="w-4 h-4" />
-                    ) : actionType === 'suspend' ? (
-                      <PauseCircle className="w-4 h-4" />
-                    ) : (
-                      <PlayCircle className="w-4 h-4" />
-                    )}
-                  </div>
-                  <h3 className="font-extrabold text-sm text-slate-900">
-                    {actionType === 'remove'
-                      ? t('admin.confirmRemove')
-                      : actionType === 'suspend'
-                        ? t('admin.confirmSuspend')
-                        : actionType === 'reactivate'
-                          ? t('admin.reactivateMember')
-                          : t('admin.confirmDelete')}
-                  </h3>
-                </div>
-
-                <button onClick={closeActionModal} className="p-1 text-slate-400 hover:text-slate-600">
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-
+        <Modal
+          isOpen={Boolean(selectedMember && actionType && actionType !== 'history')}
+          onClose={closeActionModal}
+          maxWidth="md"
+          icon={
+            actionType === 'delete' ? (
+              <Trash2 className="w-4 h-4 text-rose-600" />
+            ) : actionType === 'remove' ? (
+              <UserX className="w-4 h-4 text-rose-600" />
+            ) : actionType === 'suspend' ? (
+              <PauseCircle className="w-4 h-4 text-purple-700" />
+            ) : (
+              <PlayCircle className="w-4 h-4 text-emerald-700" />
+            )
+          }
+          title={
+            actionType === 'remove'
+              ? t('admin.confirmRemove')
+              : actionType === 'suspend'
+                ? t('admin.confirmSuspend')
+                : actionType === 'reactivate'
+                  ? t('admin.reactivateMember')
+                  : t('admin.confirmDelete')
+          }
+          subtitle="Administrative action recorded in audit trail"
+          footer={
+            <>
+              <button
+                type="button"
+                onClick={closeActionModal}
+                className="px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleExecuteMemberAction}
+                disabled={isSubmitting}
+                className={`px-4 py-2 rounded-xl text-white text-xs font-semibold transition-all shadow-xs flex items-center gap-1.5 disabled:opacity-50 ${
+                  actionType === 'delete' || actionType === 'remove'
+                    ? 'bg-rose-600 hover:bg-rose-700'
+                    : actionType === 'suspend'
+                      ? 'bg-purple-700 hover:bg-purple-800'
+                      : 'bg-[#0b6b4d] hover:bg-[#08543c]'
+                }`}
+              >
+                <span>Confirm Action</span>
+              </button>
+            </>
+          }
+        >
+          {selectedMember && (
+            <div className="flex flex-col gap-3.5">
               {/* Target info card */}
-              <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-100 flex items-center gap-3">
+              <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center gap-3">
                 <img
                   src={getSafeAvatar(selectedMember.avatar_path)}
                   alt={selectedMember.full_name}
-                  className="w-10 h-10 rounded-xl object-cover ring-2 ring-emerald-500"
+                  className="w-10 h-10 rounded-xl object-cover ring-2 ring-emerald-500/40"
                 />
                 <div className="flex flex-col min-w-0 text-xs">
                   <span className="font-bold text-slate-900 truncate">{selectedMember.full_name}</span>
                   <span className="text-[11px] font-mono text-slate-500">{selectedMember.student_id}</span>
-                  <span className="text-[10px] text-slate-400">{selectedMember.email}</span>
+                  <span className="text-[10.5px] text-slate-400 truncate">{selectedMember.email}</span>
                 </div>
               </div>
 
               {/* Retained Data Notice */}
-              <div className="p-3 rounded-xl bg-amber-50 border border-amber-200/80 text-[11px] text-amber-900">
-                <p className="font-semibold">{t('admin.retainedDataNotice')}</p>
+              <div className="p-3 rounded-xl bg-amber-50/80 border border-amber-200/80 text-[11px] text-amber-900">
+                <p className="font-medium">{t('admin.retainedDataNotice')}</p>
               </div>
 
               {/* Reason input */}
               <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-bold text-slate-700">
+                <label className="text-xs font-semibold text-slate-700">
                   {t('admin.provideReason')} <span className="text-rose-500">*</span>
                 </label>
                 <textarea
@@ -560,69 +575,46 @@ export default function AdminMembersManagementPage() {
                   onChange={(e) => setActionReason(e.target.value)}
                   placeholder="e.g. End of mandate, lack of participation, policy violation..."
                   rows={3}
-                  className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-emerald-700"
+                  className="w-full p-3 bg-white border border-slate-200 rounded-xl text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600"
                 />
               </div>
-
-              {/* Modal Buttons */}
-              <div className="flex items-center justify-between pt-2 border-t border-slate-100">
-                <button
-                  onClick={closeActionModal}
-                  className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-colors"
-                >
-                  Cancel
-                </button>
-
-                <button
-                  onClick={handleExecuteMemberAction}
-                  disabled={isSubmitting}
-                  className={`px-4 py-2 rounded-xl text-white text-xs font-bold transition-all shadow-xs flex items-center gap-1.5 disabled:opacity-50 ${actionType === 'delete' || actionType === 'remove'
-                      ? 'bg-rose-700 hover:bg-rose-800'
-                      : actionType === 'suspend'
-                        ? 'bg-purple-700 hover:bg-purple-800'
-                        : 'bg-emerald-700 hover:bg-emerald-800'
-                    }`}
-                >
-                  <span>Confirm Action</span>
-                </button>
-              </div>
             </div>
-          </div>
-        )}
+          )}
+        </Modal>
 
         {/* =========================================================================
             MEMBER HISTORY & PREVIOUS ACTIONS MODAL
         ========================================================================= */}
-        {selectedMember && actionType === 'history' && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-            <div className="bg-white rounded-3xl p-6 max-w-lg w-full shadow-2xl flex flex-col gap-4 animate-in zoom-in-95 duration-150 max-h-[85vh] overflow-y-auto">
-              <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                <div className="flex items-center gap-2">
-                  <div className="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-800 flex items-center justify-center">
-                    <History className="w-4 h-4" />
-                  </div>
-                  <div>
-                    <h3 className="font-extrabold text-sm text-slate-900">{t('admin.viewHistory')}</h3>
-                    <span className="text-[11px] text-slate-500">{selectedMember.full_name}</span>
-                  </div>
-                </div>
-
-                <button onClick={closeActionModal} className="p-1 text-slate-400 hover:text-slate-600">
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-
+        <Modal
+          isOpen={Boolean(selectedMember && actionType === 'history')}
+          onClose={closeActionModal}
+          maxWidth="lg"
+          icon={<History className="w-4 h-4" />}
+          title={t('admin.viewHistory')}
+          subtitle={selectedMember?.full_name}
+          footer={
+            <button
+              type="button"
+              onClick={closeActionModal}
+              className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold"
+            >
+              Close
+            </button>
+          }
+        >
+          {selectedMember && (
+            <div className="flex flex-col gap-3.5">
               {/* Member Overview Mini-Card */}
-              <div className="grid grid-cols-2 gap-2 text-xs bg-slate-50 p-3 rounded-2xl border border-slate-100">
+              <div className="grid grid-cols-2 gap-3 text-xs bg-slate-50 p-3.5 rounded-xl border border-slate-200/70">
                 <div>
-                  <span className="text-[10px] text-slate-400 font-bold block">Status</span>
-                  <span className="font-bold text-slate-900 capitalize">
+                  <span className="text-[10.5px] text-slate-400 font-semibold block">Status</span>
+                  <span className="font-bold text-slate-900 capitalize mt-0.5 block">
                     {selectedMember.membership?.membership_status || 'active'}
                   </span>
                 </div>
                 <div>
-                  <span className="text-[10px] text-slate-400 font-bold block">Joined Date</span>
-                  <span className="font-bold text-slate-900 font-mono">
+                  <span className="text-[10.5px] text-slate-400 font-semibold block">Joined Date</span>
+                  <span className="font-bold text-slate-900 font-mono mt-0.5 block">
                     {formatTunisDate(selectedMember.membership?.joined_at || selectedMember.created_at)}
                   </span>
                 </div>
@@ -630,9 +622,9 @@ export default function AdminMembersManagementPage() {
 
               {/* History Timeline */}
               <div className="space-y-2">
-                <span className="text-xs font-bold text-slate-900">Recorded Administrative Actions</span>
+                <span className="text-xs font-semibold text-slate-900 block">Recorded Administrative Actions</span>
                 {memberHistoryLogs.length === 0 ? (
-                  <div className="p-6 text-center text-xs text-slate-400 bg-slate-50 rounded-2xl border border-dashed border-slate-200">
+                  <div className="p-6 text-center text-xs text-slate-400 bg-slate-50 rounded-xl border border-dashed border-slate-200">
                     No disciplinary or administrative actions logged for this member yet.
                   </div>
                 ) : (
@@ -640,7 +632,7 @@ export default function AdminMembersManagementPage() {
                     {memberHistoryLogs.map((log) => (
                       <div
                         key={log.id}
-                        className="p-3 rounded-2xl bg-slate-50 border border-slate-100 flex flex-col gap-1 text-xs"
+                        className="p-3 rounded-xl bg-slate-50 border border-slate-200/70 flex flex-col gap-1 text-xs"
                       >
                         <div className="flex items-center justify-between">
                           <span className="font-bold text-emerald-900">{log.action}</span>
@@ -654,18 +646,9 @@ export default function AdminMembersManagementPage() {
                   </div>
                 )}
               </div>
-
-              <div className="pt-2 border-t border-slate-100 text-right">
-                <button
-                  onClick={closeActionModal}
-                  className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold"
-                >
-                  Close
-                </button>
-              </div>
             </div>
-          </div>
-        )}
+          )}
+        </Modal>
       </div>
     </AppShell>
   );

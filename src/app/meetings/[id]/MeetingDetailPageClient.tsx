@@ -9,6 +9,7 @@ import MeetingPlayer from '@/components/meetings/MeetingPlayer';
 import MeetingTranscriptView from '@/components/meetings/MeetingTranscriptView';
 import MeetingSummaryView from '@/components/meetings/MeetingSummaryView';
 import UploadRecordingModal from '@/components/meetings/UploadRecordingModal';
+import Modal from '@/components/ui/Modal';
 import { canEditMeeting, canDeleteMeeting } from '@/lib/permissions/permission-checks';
 import {
   Calendar,
@@ -1264,207 +1265,189 @@ export default function MeetingDetailPageClient({ id }: MeetingDetailPageClientP
         />
 
         {/* Modal: Edit Meeting */}
-        {isEditModalOpen && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs">
-            <div className="bg-white rounded-3xl p-6 max-w-lg w-full shadow-2xl border border-slate-200 flex flex-col gap-4 animate-in fade-in zoom-in-95 max-h-[90vh] overflow-y-auto">
-              <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-                <div className="flex items-center gap-2">
-                  <div className="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-800 flex items-center justify-center">
-                    <Pencil className="w-4 h-4" />
-                  </div>
-                  <div>
-                    <h3 className="font-extrabold text-sm text-slate-900">Edit Meeting Details</h3>
-                    <p className="text-[11px] text-slate-500">Authorized change tracked in club audit trail</p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setIsEditModalOpen(false)}
-                  className="text-slate-400 hover:text-slate-600 font-bold text-sm p-1 rounded-lg"
-                >
-                  ✕
-                </button>
-              </div>
-
-              <form onSubmit={handleSaveEdit} className="flex flex-col gap-3.5">
-                <div>
-                  <label className="text-xs font-bold text-slate-700">Meeting Title *</label>
-                  <input
-                    type="text"
-                    required
-                    value={editTitle}
-                    onChange={(e) => setEditTitle(e.target.value)}
-                    placeholder="e.g. Chapter Weekly Governance Sync"
-                    className="w-full mt-1 px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-600 font-medium"
-                  />
-                </div>
-
-                <div>
-                  <label className="text-xs font-bold text-slate-700">Description</label>
-                  <textarea
-                    rows={2}
-                    value={editDescription}
-                    onChange={(e) => setEditDescription(e.target.value)}
-                    placeholder="Meeting agenda notes and objectives..."
-                    className="w-full mt-1 px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-600 font-medium"
-                  />
-                </div>
-
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="text-xs font-bold text-slate-700">Start Time *</label>
-                    <input
-                      type="datetime-local"
-                      required
-                      value={editStartsAt}
-                      onChange={(e) => setEditStartsAt(e.target.value)}
-                      className="w-full mt-1 px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-600 font-medium"
-                    />
-                  </div>
-                  <div>
-                    <label className="text-xs font-bold text-slate-700">End Time *</label>
-                    <input
-                      type="datetime-local"
-                      required
-                      value={editEndsAt}
-                      onChange={(e) => setEditEndsAt(e.target.value)}
-                      className="w-full mt-1 px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-600 font-medium"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label className="text-xs font-bold text-slate-700">Google Meet URL / Room Link</label>
-                  <input
-                    type="url"
-                    value={editMeetingUrl}
-                    onChange={(e) => setEditMeetingUrl(e.target.value)}
-                    placeholder="https://meet.google.com/xyz-abc-def"
-                    className="w-full mt-1 px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-600 font-medium"
-                  />
-                </div>
-
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="text-xs font-bold text-slate-700">Physical Location</label>
-                    <input
-                      type="text"
-                      value={editLocation}
-                      onChange={(e) => setEditLocation(e.target.value)}
-                      placeholder="e.g. Room 104 / Online"
-                      className="w-full mt-1 px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-600 font-medium"
-                    />
-                  </div>
-                  <div>
-                    <label className="text-xs font-bold text-slate-700">Visibility</label>
-                    <select
-                      value={editVisibility}
-                      onChange={(e) => setEditVisibility(e.target.value)}
-                      className="w-full mt-1 px-3 py-2 text-xs rounded-xl border border-slate-200 font-medium bg-white"
-                    >
-                      <option value="public">Club-Wide</option>
-                      <option value="department">Department Only</option>
-                      <option value="restricted">Restricted / Invite Only</option>
-                      <option value="confidential">Confidential Bureau</option>
-                    </select>
-                  </div>
-                </div>
-
-                <div className="pt-2 border-t border-slate-100">
-                  <label className="text-xs font-bold text-slate-800 flex items-center justify-between">
-                    <span>Reason for Changes *</span>
-                    <span className="text-[10px] text-amber-800 font-semibold bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200">Required Audit Log</span>
-                  </label>
-                  <textarea
-                    rows={2}
-                    required
-                    value={editReason}
-                    onChange={(e) => setEditReason(e.target.value)}
-                    placeholder="e.g. Rescheduled timing due to faculty exam schedule / Updated Google Meet link."
-                    className="w-full mt-1 px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-600 font-medium"
-                  />
-                </div>
-
-                <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
-                  <button
-                    type="button"
-                    onClick={() => setIsEditModalOpen(false)}
-                    className="px-4 py-2 text-xs font-bold rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 transition-colors"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={isSavingEdit || !editReason.trim()}
-                    className="px-4 py-2 text-xs font-bold rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white transition-all shadow-xs disabled:opacity-50 flex items-center gap-1.5"
-                  >
-                    {isSavingEdit ? 'Saving Changes...' : 'Save & Log Changes'}
-                  </button>
-                </div>
-              </form>
+        <Modal
+          isOpen={isEditModalOpen}
+          onClose={() => setIsEditModalOpen(false)}
+          maxWidth="xl"
+          icon={<Pencil className="w-4 h-4" />}
+          title="Edit Meeting Details"
+          subtitle="Authorized change tracked in club audit trail"
+          footer={
+            <>
+              <button
+                type="button"
+                onClick={() => setIsEditModalOpen(false)}
+                className="px-4 py-2 text-xs font-medium rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                form="meeting-detail-edit-form"
+                disabled={isSavingEdit || !editReason.trim()}
+                className="px-4 py-2 text-xs font-semibold rounded-xl bg-[#0b6b4d] hover:bg-[#08543c] text-white transition-all shadow-xs disabled:opacity-50"
+              >
+                {isSavingEdit ? 'Saving Changes...' : 'Save & Log Changes'}
+              </button>
+            </>
+          }
+        >
+          <form id="meeting-detail-edit-form" onSubmit={handleSaveEdit} className="flex flex-col gap-3.5">
+            <div>
+              <label className="text-xs font-semibold text-slate-700">Meeting Title *</label>
+              <input
+                type="text"
+                required
+                value={editTitle}
+                onChange={(e) => setEditTitle(e.target.value)}
+                placeholder="e.g. Chapter Weekly Governance Sync"
+                className="w-full mt-1.5 px-3.5 py-2.5 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-600"
+              />
             </div>
-          </div>
-        )}
 
-        {/* Modal: Delete Meeting (Soft-delete to Recycle Bin) */}
-        {isDeleteModalOpen && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs">
-            <div className="bg-white rounded-3xl p-6 max-w-md w-full shadow-2xl border border-slate-200 flex flex-col gap-4 animate-in fade-in zoom-in-95">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-2xl bg-rose-50 text-rose-700 flex items-center justify-center shrink-0 border border-rose-100">
-                  <Trash2 className="w-5 h-5 text-rose-600" />
-                </div>
-                <div>
-                  <h3 className="font-extrabold text-sm text-slate-900">Move Meeting to Recycle Bin</h3>
-                  <p className="text-[11px] text-slate-500">Non-destructive soft-delete with full recovery support</p>
-                </div>
-              </div>
+            <div>
+              <label className="text-xs font-semibold text-slate-700">Description</label>
+              <textarea
+                rows={2}
+                value={editDescription}
+                onChange={(e) => setEditDescription(e.target.value)}
+                placeholder="Meeting agenda notes and objectives..."
+                className="w-full mt-1.5 px-3.5 py-2.5 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-600"
+              />
+            </div>
 
-              <div className="p-3.5 rounded-2xl bg-rose-50/70 border border-rose-200/80 text-rose-950 text-xs flex flex-col gap-1.5">
-                <div className="flex items-center gap-1.5 font-bold text-rose-900">
-                  <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
-                  <span>Permanent Preservation Guaranteed</span>
-                </div>
-                <p className="text-[11px] leading-relaxed text-rose-900/80">
-                  Moving <strong>{meeting.title}</strong> to the Recycle Bin will hide it from the active schedule. Recordings, transcripts, AI summaries, and decisions are safely kept in storage and can be restored at any time by an administrator.
-                </p>
-              </div>
-
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <div>
-                <label className="text-xs font-bold text-slate-800 flex items-center justify-between">
-                  <span>Reason for Deletion *</span>
-                  <span className="text-[10px] text-rose-700 font-semibold bg-rose-50 px-1.5 py-0.5 rounded border border-rose-200">Required</span>
-                </label>
-                <textarea
-                  rows={2}
+                <label className="text-xs font-semibold text-slate-700">Start Time *</label>
+                <input
+                  type="datetime-local"
                   required
-                  value={deleteReason}
-                  onChange={(e) => setDeleteReason(e.target.value)}
-                  placeholder="e.g. Session cancelled / Duplicate scheduling conflict."
-                  className="w-full mt-1.5 px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-rose-500 font-medium"
+                  value={editStartsAt}
+                  onChange={(e) => setEditStartsAt(e.target.value)}
+                  className="w-full mt-1.5 px-3.5 py-2.5 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-600"
                 />
               </div>
-
-              <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
-                <button
-                  type="button"
-                  onClick={() => setIsDeleteModalOpen(false)}
-                  className="px-4 py-2 text-xs font-bold rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 transition-colors"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  onClick={handleConfirmDelete}
-                  disabled={isDeletingMeeting || !deleteReason.trim()}
-                  className="px-4 py-2 text-xs font-bold rounded-xl bg-rose-600 hover:bg-rose-700 text-white transition-all shadow-xs disabled:opacity-50 flex items-center gap-1.5"
-                >
-                  {isDeletingMeeting ? 'Deleting...' : 'Move to Recycle Bin'}
-                </button>
+              <div>
+                <label className="text-xs font-semibold text-slate-700">End Time *</label>
+                <input
+                  type="datetime-local"
+                  required
+                  value={editEndsAt}
+                  onChange={(e) => setEditEndsAt(e.target.value)}
+                  className="w-full mt-1.5 px-3.5 py-2.5 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-600"
+                />
               </div>
             </div>
+
+            <div>
+              <label className="text-xs font-semibold text-slate-700">Google Meet URL / Room Link</label>
+              <input
+                type="url"
+                value={editMeetingUrl}
+                onChange={(e) => setEditMeetingUrl(e.target.value)}
+                placeholder="https://meet.google.com/xyz-abc-def"
+                className="w-full mt-1.5 px-3.5 py-2.5 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-600"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div>
+                <label className="text-xs font-semibold text-slate-700">Physical Location</label>
+                <input
+                  type="text"
+                  value={editLocation}
+                  onChange={(e) => setEditLocation(e.target.value)}
+                  placeholder="e.g. Room 104 / Online"
+                  className="w-full mt-1.5 px-3.5 py-2.5 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-600"
+                />
+              </div>
+              <div>
+                <label className="text-xs font-semibold text-slate-700">Visibility</label>
+                <select
+                  value={editVisibility}
+                  onChange={(e) => setEditVisibility(e.target.value)}
+                  className="w-full mt-1.5 px-3.5 py-2.5 text-xs rounded-xl border border-slate-200 bg-white"
+                >
+                  <option value="public">Club-Wide</option>
+                  <option value="department">Department Only</option>
+                  <option value="restricted">Restricted / Invite Only</option>
+                  <option value="confidential">Confidential Bureau</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="pt-3 border-t border-slate-100">
+              <label className="text-xs font-semibold text-slate-800 flex items-center justify-between">
+                <span>Reason for Changes *</span>
+                <span className="text-[10px] text-amber-800 font-semibold bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200">Required Audit Log</span>
+              </label>
+              <textarea
+                rows={2}
+                required
+                value={editReason}
+                onChange={(e) => setEditReason(e.target.value)}
+                placeholder="e.g. Rescheduled timing due to faculty exam schedule / Updated Google Meet link."
+                className="w-full mt-1.5 px-3.5 py-2.5 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-600"
+              />
+            </div>
+          </form>
+        </Modal>
+
+        {/* Modal: Delete Meeting (Soft-delete to Recycle Bin) */}
+        <Modal
+          isOpen={isDeleteModalOpen}
+          onClose={() => setIsDeleteModalOpen(false)}
+          maxWidth="md"
+          icon={<Trash2 className="w-4 h-4 text-rose-600" />}
+          title="Move Meeting to Recycle Bin"
+          subtitle="Non-destructive soft-delete with full recovery support"
+          footer={
+            <>
+              <button
+                type="button"
+                onClick={() => setIsDeleteModalOpen(false)}
+                className="px-4 py-2 text-xs font-medium rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmDelete}
+                disabled={isDeletingMeeting || !deleteReason.trim()}
+                className="px-4 py-2 text-xs font-semibold rounded-xl bg-rose-600 hover:bg-rose-700 text-white transition-all shadow-xs disabled:opacity-50"
+              >
+                {isDeletingMeeting ? 'Deleting...' : 'Move to Recycle Bin'}
+              </button>
+            </>
+          }
+        >
+          <div className="flex flex-col gap-3.5">
+            <div className="p-3.5 rounded-xl bg-rose-50/70 border border-rose-200/80 text-rose-950 text-xs flex flex-col gap-1.5">
+              <div className="flex items-center gap-1.5 font-bold text-rose-900">
+                <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
+                <span>Permanent Preservation Guaranteed</span>
+              </div>
+              <p className="text-[11px] leading-relaxed text-rose-900/80">
+                Moving <strong>{meeting.title}</strong> to the Recycle Bin will hide it from the active schedule. Recordings, transcripts, AI summaries, and decisions are safely kept in storage and can be restored at any time by an administrator.
+              </p>
+            </div>
+
+            <div>
+              <label className="text-xs font-semibold text-slate-800 flex items-center justify-between">
+                <span>Reason for Deletion *</span>
+                <span className="text-[10px] text-rose-700 font-semibold bg-rose-50 px-1.5 py-0.5 rounded border border-rose-200">Required</span>
+              </label>
+              <textarea
+                rows={2}
+                required
+                value={deleteReason}
+                onChange={(e) => setDeleteReason(e.target.value)}
+                placeholder="e.g. Session cancelled / Duplicate scheduling conflict."
+                className="w-full mt-1.5 px-3.5 py-2.5 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-rose-500"
+              />
+            </div>
           </div>
-        )}
+        </Modal>
       </div>
     </AppShell>
   );

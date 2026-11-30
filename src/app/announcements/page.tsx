@@ -9,8 +9,8 @@ import {
   Clock,
   Plus,
   Send,
-  X,
 } from 'lucide-react';
+import Modal from '@/components/ui/Modal';
 
 export default function AnnouncementsPage() {
   const { user, activeRole, announcements, addAnnouncement } = useAuth();
@@ -133,85 +133,85 @@ export default function AnnouncementsPage() {
       </div>
 
       {/* Post Announcement Modal */}
-      {showCreateModal && (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/40 backdrop-blur-[2px] animate-backdrop">
-          <div className="bg-white rounded-t-3xl sm:rounded-2xl p-5 sm:p-6 max-w-md w-full shadow-2xl border border-slate-200 flex flex-col gap-4 animate-sheet-up sm:animate-modal-pop pb-safe">
-            <div className="flex items-center justify-between">
-              <h3 className="font-bold text-base text-slate-900">Post Club Announcement</h3>
-              <button
-                onClick={() => setShowCreateModal(false)}
-                className="w-7 h-7 rounded-full hover:bg-slate-100 flex items-center justify-center text-slate-400"
+      <Modal
+        isOpen={showCreateModal}
+        onClose={() => setShowCreateModal(false)}
+        maxWidth="lg"
+        icon={<Megaphone className="w-4 h-4" />}
+        title="Post Club Announcement"
+        subtitle="Broadcast an update to members in-app and via email"
+        footer={
+          <>
+            <button
+              type="button"
+              onClick={() => setShowCreateModal(false)}
+              className="px-4 py-2 text-xs font-medium rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              form="post-announcement-form"
+              className="px-4 py-2 text-xs font-semibold rounded-xl bg-[#0b6b4d] text-white hover:bg-[#08543c] flex items-center gap-1.5"
+            >
+              <Send className="w-3.5 h-3.5" />
+              <span>Publish notice</span>
+            </button>
+          </>
+        }
+      >
+        <form id="post-announcement-form" onSubmit={handlePublish} className="flex flex-col gap-3.5">
+          <div>
+            <label className="text-xs font-semibold text-slate-700">Title *</label>
+            <input
+              type="text"
+              required
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="e.g. Friday General Assembly in Amphi B"
+              className="w-full mt-1 px-3.5 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-[#0b6b4d]"
+            />
+          </div>
+
+          <div>
+            <label className="text-xs font-semibold text-slate-700">Message *</label>
+            <textarea
+              rows={4}
+              required
+              value={body}
+              onChange={(e) => setBody(e.target.value)}
+              placeholder="Share the details, schedule, or next steps for members..."
+              className="w-full mt-1 px-3.5 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-[#0b6b4d]"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1 items-center">
+            <div>
+              <label className="text-xs font-semibold text-slate-700">Audience</label>
+              <select
+                value={audience}
+                onChange={(e) => setAudience(e.target.value as any)}
+                className="w-full mt-1 text-xs px-3 py-2 rounded-xl border border-slate-200 bg-white focus:outline-none focus:border-[#0b6b4d]"
               >
-                <X className="w-4 h-4" />
-              </button>
+                <option value="club">All club members</option>
+                <option value="department">Department only</option>
+              </select>
             </div>
 
-            <form onSubmit={handlePublish} className="flex flex-col gap-3.5">
-              <div>
-                <label className="text-xs font-semibold text-slate-700">Title</label>
+            <div className="sm:mt-5 p-2.5 rounded-xl bg-[#f7f8f6] border border-slate-200/80">
+              <label className="flex items-center gap-2 cursor-pointer text-xs font-medium text-slate-700 select-none">
                 <input
-                  type="text"
-                  required
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  placeholder="e.g. Friday General Assembly in Amphi B"
-                  className="w-full mt-1 px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-600/25 focus:border-emerald-600"
+                  type="checkbox"
+                  checked={isPinned}
+                  onChange={(e) => setIsPinned(e.target.checked)}
+                  className="rounded text-[#0b6b4d] w-4 h-4 accent-[#0b6b4d]"
                 />
-              </div>
-
-              <div>
-                <label className="text-xs font-semibold text-slate-700">Message</label>
-                <textarea
-                  rows={4}
-                  required
-                  value={body}
-                  onChange={(e) => setBody(e.target.value)}
-                  placeholder="Share the details, schedule, or next steps for members..."
-                  className="w-full mt-1 px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-600/25 focus:border-emerald-600"
-                />
-              </div>
-
-              <div className="flex items-center justify-between gap-2 pt-1 flex-wrap">
-                <label className="flex items-center gap-2 cursor-pointer text-xs font-medium text-slate-700 select-none">
-                  <input
-                    type="checkbox"
-                    checked={isPinned}
-                    onChange={(e) => setIsPinned(e.target.checked)}
-                    className="rounded text-[#0b6b4d] w-4 h-4 focus:ring-emerald-600"
-                  />
-                  <span>Pin to top of feed</span>
-                </label>
-
-                <select
-                  value={audience}
-                  onChange={(e) => setAudience(e.target.value as any)}
-                  className="text-xs px-3 py-1.5 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-600/25"
-                >
-                  <option value="club">All club members</option>
-                  <option value="department">Department only</option>
-                </select>
-              </div>
-
-              <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
-                <button
-                  type="button"
-                  onClick={() => setShowCreateModal(false)}
-                  className="px-4 py-2 text-xs font-medium rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="px-4 py-2 text-xs font-semibold rounded-xl bg-[#0b6b4d] text-white hover:bg-[#08543c] flex items-center gap-1.5"
-                >
-                  <Send className="w-3.5 h-3.5" />
-                  <span>Publish</span>
-                </button>
-              </div>
-            </form>
+                <span>Pin notice to top of feed</span>
+              </label>
+            </div>
           </div>
-        </div>
-      )}
+        </form>
+      </Modal>
     </AppShell>
   );
 }

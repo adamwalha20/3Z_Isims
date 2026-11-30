@@ -5,6 +5,7 @@ import Link from 'next/link';
 import AppShell from '@/components/layout/AppShell';
 import { useAuth } from '@/lib/auth-context';
 import MemberQRCard from '@/components/attendance/MemberQRCard';
+import Modal from '@/components/ui/Modal';
 import { PhysicalSession, SessionAttendance } from '@/types/database.types';
 import {
   QrCode,
@@ -434,160 +435,152 @@ export default function AttendanceMainPage() {
         )}
 
         {/* Modal: Create Physical Session (Bureau / Admin) */}
-        {showCreateModal && (
-          <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-            <div className="bg-white rounded-3xl p-6 max-w-lg w-full shadow-2xl space-y-4 animate-in fade-in zoom-in-95 duration-150 max-h-[90vh] overflow-y-auto">
-              <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-                <h3 className="text-base font-extrabold text-slate-900">Schedule In-Person Physical Session</h3>
-                <button
-                  onClick={() => setShowCreateModal(false)}
-                  className="text-slate-400 hover:text-slate-600 text-sm font-bold"
+        <Modal
+          isOpen={showCreateModal}
+          onClose={() => setShowCreateModal(false)}
+          maxWidth="xl"
+          icon={<Calendar className="w-4 h-4" />}
+          title="Schedule Physical Session"
+          subtitle="Configure QR check-in rules, campus location, and XP rewards"
+          footer={
+            <>
+              <button
+                type="button"
+                onClick={() => setShowCreateModal(false)}
+                className="px-4 py-2 rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 font-medium text-xs"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                form="create-physical-session-form"
+                disabled={isCreatingSession}
+                className="px-5 py-2 rounded-xl bg-[#0b6b4d] hover:bg-[#08543c] text-white font-semibold text-xs shadow-xs disabled:opacity-50"
+              >
+                {isCreatingSession ? 'Scheduling...' : 'Create Session'}
+              </button>
+            </>
+          }
+        >
+          <form id="create-physical-session-form" onSubmit={handleCreateSession} className="space-y-3.5">
+            <div>
+              <label className="text-xs font-semibold text-slate-700">Session Title *</label>
+              <input
+                type="text"
+                required
+                value={newTitle}
+                onChange={(e) => setNewTitle(e.target.value)}
+                placeholder="e.g. IoT Solar Monitoring Workshop"
+                className="w-full mt-1.5 px-3.5 py-2.5 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div>
+                <label className="text-xs font-semibold text-slate-700">Session Type</label>
+                <select
+                  value={newType}
+                  onChange={(e) => setNewType(e.target.value)}
+                  className="w-full mt-1.5 px-3.5 py-2.5 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 bg-white"
                 >
-                  ✕
-                </button>
+                  <option value="training">Training Session</option>
+                  <option value="workshop">Workshop</option>
+                  <option value="conference">Conference</option>
+                  <option value="event">Club Event</option>
+                  <option value="general_meeting">General Meeting</option>
+                  <option value="bureau_meeting">Bureau Meeting</option>
+                  <option value="department_meeting">Department Meeting</option>
+                  <option value="project_meeting">Project Meeting</option>
+                  <option value="other">Other Physical Session</option>
+                </select>
               </div>
 
-              <form onSubmit={handleCreateSession} className="space-y-3">
-                <div>
-                  <label className="text-[11px] font-bold text-slate-700">Session Title</label>
-                  <input
-                    type="text"
-                    required
-                    value={newTitle}
-                    onChange={(e) => setNewTitle(e.target.value)}
-                    placeholder="e.g. IoT Solar Monitoring Workshop"
-                    className="w-full mt-1 px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-600"
-                  />
-                </div>
-
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="text-[11px] font-bold text-slate-700">Session Type</label>
-                    <select
-                      value={newType}
-                      onChange={(e) => setNewType(e.target.value)}
-                      className="w-full mt-1 px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-600 bg-white"
-                    >
-                      <option value="training">Training Session</option>
-                      <option value="workshop">Workshop</option>
-                      <option value="conference">Conference</option>
-                      <option value="event">Club Event</option>
-                      <option value="general_meeting">General Meeting</option>
-                      <option value="bureau_meeting">Bureau Meeting</option>
-                      <option value="department_meeting">Department Meeting</option>
-                      <option value="project_meeting">Project Meeting</option>
-                      <option value="other">Other Physical Session</option>
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="text-[11px] font-bold text-slate-700">Date</label>
-                    <input
-                      type="date"
-                      required
-                      value={newDate}
-                      onChange={(e) => setNewDate(e.target.value)}
-                      className="w-full mt-1 px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-600 bg-white"
-                    >
-                    </input>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="text-[11px] font-bold text-slate-700">Start Time (Tunis)</label>
-                    <input
-                      type="time"
-                      required
-                      value={newStartsAtTime}
-                      onChange={(e) => setNewStartsAtTime(e.target.value)}
-                      className="w-full mt-1 px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-600 bg-white"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="text-[11px] font-bold text-slate-700">Late Threshold (Mins)</label>
-                    <input
-                      type="number"
-                      required
-                      min={0}
-                      value={newLateThreshold}
-                      onChange={(e) => setNewLateThreshold(Number(e.target.value))}
-                      className="w-full mt-1 px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-600"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label className="text-[11px] font-bold text-slate-700">Physical Campus Location</label>
-                  <input
-                    type="text"
-                    required
-                    value={newLocation}
-                    onChange={(e) => setNewLocation(e.target.value)}
-                    placeholder="e.g. Amphi A, ISIMS Sfax"
-                    className="w-full mt-1 px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-600"
-                  />
-                </div>
-
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="text-[11px] font-bold text-slate-700">On-Time Reward (XP)</label>
-                    <input
-                      type="number"
-                      required
-                      min={0}
-                      value={newXpOnTime}
-                      onChange={(e) => setNewXpOnTime(Number(e.target.value))}
-                      className="w-full mt-1 px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-600"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="text-[11px] font-bold text-slate-700">Late Reward (XP)</label>
-                    <input
-                      type="number"
-                      required
-                      min={0}
-                      value={newXpLate}
-                      onChange={(e) => setNewXpLate(Number(e.target.value))}
-                      className="w-full mt-1 px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-600"
-                    />
-                  </div>
-                </div>
-
-                <div className="pt-2">
-                  <label className="flex items-center gap-2 cursor-pointer text-xs text-slate-700">
-                    <input
-                      type="checkbox"
-                      checked={newRequiresCheckout}
-                      onChange={(e) => setNewRequiresCheckout(e.target.checked)}
-                      className="rounded text-emerald-700"
-                    />
-                    <span>Require check-out scan at end of session for bonus XP (+5 XP)</span>
-                  </label>
-                </div>
-
-                <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
-                  <button
-                    type="button"
-                    onClick={() => setShowCreateModal(false)}
-                    className="px-4 py-2 rounded-xl text-slate-600 hover:bg-slate-100 font-bold text-xs"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={isCreatingSession}
-                    className="px-5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs shadow-xs disabled:opacity-50"
-                  >
-                    {isCreatingSession ? 'Scheduling...' : 'Create Session'}
-                  </button>
-                </div>
-              </form>
+              <div>
+                <label className="text-xs font-semibold text-slate-700">Physical Campus Location *</label>
+                <input
+                  type="text"
+                  required
+                  value={newLocation}
+                  onChange={(e) => setNewLocation(e.target.value)}
+                  placeholder="e.g. Amphi A, ISIMS Sfax"
+                  className="w-full mt-1.5 px-3.5 py-2.5 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600"
+                />
+              </div>
             </div>
-          </div>
-        )}
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+              <div>
+                <label className="text-xs font-semibold text-slate-700">Date *</label>
+                <input
+                  type="date"
+                  required
+                  value={newDate}
+                  onChange={(e) => setNewDate(e.target.value)}
+                  className="w-full mt-1.5 px-3 py-2.5 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 bg-white"
+                />
+              </div>
+
+              <div>
+                <label className="text-xs font-semibold text-slate-700">Start Time (Tunis) *</label>
+                <input
+                  type="time"
+                  required
+                  value={newStartsAtTime}
+                  onChange={(e) => setNewStartsAtTime(e.target.value)}
+                  className="w-full mt-1.5 px-3 py-2.5 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 bg-white"
+                />
+              </div>
+
+              <div>
+                <label className="text-xs font-semibold text-slate-700">Late Threshold (Mins)</label>
+                <input
+                  type="number"
+                  required
+                  min={0}
+                  value={newLateThreshold}
+                  onChange={(e) => setNewLateThreshold(Number(e.target.value))}
+                  className="w-full mt-1.5 px-3 py-2.5 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-600/20"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3.5">
+              <div>
+                <label className="text-xs font-semibold text-slate-700">On-Time Reward (XP)</label>
+                <input
+                  type="number"
+                  required
+                  min={0}
+                  value={newXpOnTime}
+                  onChange={(e) => setNewXpOnTime(Number(e.target.value))}
+                  className="w-full mt-1.5 px-3.5 py-2.5 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-600/20"
+                />
+              </div>
+
+              <div>
+                <label className="text-xs font-semibold text-slate-700">Late Reward (XP)</label>
+                <input
+                  type="number"
+                  required
+                  min={0}
+                  value={newXpLate}
+                  onChange={(e) => setNewXpLate(Number(e.target.value))}
+                  className="w-full mt-1.5 px-3.5 py-2.5 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-600/20"
+                />
+              </div>
+            </div>
+
+            <label className="flex items-center gap-2.5 p-3 rounded-xl border border-slate-200 bg-slate-50/70 cursor-pointer text-xs text-slate-700 select-none">
+              <input
+                type="checkbox"
+                checked={newRequiresCheckout}
+                onChange={(e) => setNewRequiresCheckout(e.target.checked)}
+                className="rounded text-emerald-700 focus:ring-emerald-600"
+              />
+              <span className="font-medium">Require check-out scan at end of session for bonus XP (+5 XP)</span>
+            </label>
+          </form>
+        </Modal>
       </div>
     </AppShell>
   );

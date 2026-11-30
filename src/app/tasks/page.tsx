@@ -20,6 +20,7 @@ import {
   X,
 } from 'lucide-react';
 import { canEditTask, canDeleteTask } from '@/lib/permissions/permission-checks';
+import Modal from '@/components/ui/Modal';
 
 export default function TasksPage() {
   const { t } = useTranslation();
@@ -370,15 +371,39 @@ export default function TasksPage() {
       </div>
 
       {/* Revision Modal */}
-      {rejectModalTask && (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/40 backdrop-blur-[2px] animate-backdrop">
-          <div className="bg-white rounded-t-3xl sm:rounded-2xl p-5 max-w-sm w-full shadow-2xl border border-slate-200 flex flex-col gap-3.5 animate-sheet-up sm:animate-modal-pop pb-safe">
-            <div className="flex items-center justify-between">
-              <h3 className="font-bold text-sm text-slate-900">Request changes</h3>
-              <button onClick={() => setRejectModalTask(null)} className="w-7 h-7 rounded-full hover:bg-slate-100 flex items-center justify-center text-slate-400">
-                <X className="w-4 h-4" />
-              </button>
-            </div>
+      <Modal
+        isOpen={Boolean(rejectModalTask)}
+        onClose={() => setRejectModalTask(null)}
+        maxWidth="sm"
+        title="Request changes"
+        subtitle="Send revision notes back to the assignee"
+        footer={
+          <>
+            <button
+              type="button"
+              onClick={() => setRejectModalTask(null)}
+              className="px-3.5 py-2 text-xs font-medium rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={!rejectionNote.trim()}
+              onClick={async () => {
+                if (!rejectModalTask) return;
+                await verifyTask(rejectModalTask.id, false, rejectionNote);
+                setRejectModalTask(null);
+                setRejectionNote('');
+              }}
+              className="px-4 py-2 text-xs font-semibold rounded-xl bg-rose-600 text-white hover:bg-rose-700 disabled:opacity-50"
+            >
+              Send note
+            </button>
+          </>
+        }
+      >
+        {rejectModalTask && (
+          <div className="flex flex-col gap-3">
             <p className="text-xs text-slate-500 leading-relaxed">
               Share what needs to be updated on <strong className="text-slate-800">{rejectModalTask.title}</strong>.
             </p>
@@ -388,263 +413,242 @@ export default function TasksPage() {
               value={rejectionNote}
               onChange={(e) => setRejectionNote(e.target.value)}
               placeholder="e.g. Please format the slides with the chapter template."
-              className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-600/25 focus:border-emerald-600"
+              className="w-full px-3.5 py-2.5 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600"
             />
-            <div className="flex justify-end gap-2 pt-1">
-              <button
-                type="button"
-                onClick={() => setRejectModalTask(null)}
-                className="px-3.5 py-2 text-xs font-medium rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={async () => {
-                  await verifyTask(rejectModalTask.id, false, rejectionNote);
-                  setRejectModalTask(null);
-                  setRejectionNote('');
-                }}
-                className="px-4 py-2 text-xs font-semibold rounded-xl bg-rose-600 text-white hover:bg-rose-700"
-              >
-                Send note
-              </button>
-            </div>
           </div>
-        </div>
-      )}
+        )}
+      </Modal>
 
       {/* Create Task Modal */}
-      {showCreateModal && isBureauOrAdmin && (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/40 backdrop-blur-[2px] animate-backdrop">
-          <div className="bg-white rounded-t-3xl sm:rounded-2xl p-5 max-w-md w-full shadow-2xl border border-slate-200 flex flex-col gap-4 animate-sheet-up sm:animate-modal-pop pb-safe">
-            <div className="flex items-center justify-between">
-              <h3 className="font-bold text-sm text-slate-900">Assign New Task</h3>
-              <button onClick={() => setShowCreateModal(false)} className="w-7 h-7 rounded-full hover:bg-slate-100 flex items-center justify-center text-slate-400">
-                <X className="w-4 h-4" />
-              </button>
+      <Modal
+        isOpen={Boolean(showCreateModal && isBureauOrAdmin)}
+        onClose={() => setShowCreateModal(false)}
+        maxWidth="lg"
+        icon={<Plus className="w-4 h-4" />}
+        title="Assign New Task"
+        subtitle="Delegate an operational deliverable to a member"
+        footer={
+          <>
+            <button
+              type="button"
+              onClick={() => setShowCreateModal(false)}
+              className="px-4 py-2 text-xs font-medium rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              form="create-task-modal-form"
+              className="px-4 py-2 text-xs font-semibold rounded-xl bg-[#0b6b4d] text-white hover:bg-[#08543c] shadow-xs"
+            >
+              Create task
+            </button>
+          </>
+        }
+      >
+        <form id="create-task-modal-form" onSubmit={handleCreateTask} className="flex flex-col gap-3.5">
+          <div>
+            <label className="text-xs font-semibold text-slate-700">Title *</label>
+            <input
+              type="text"
+              required
+              value={newTitle}
+              onChange={(e) => setNewTitle(e.target.value)}
+              placeholder="e.g. Prepare workshop mentor briefing"
+              className="w-full mt-1.5 px-3.5 py-2.5 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600"
+            />
+          </div>
+
+          <div>
+            <label className="text-xs font-semibold text-slate-700">Description</label>
+            <textarea
+              rows={3}
+              value={newDesc}
+              onChange={(e) => setNewDesc(e.target.value)}
+              placeholder="Instructions and expected deliverables..."
+              className="w-full mt-1.5 px-3.5 py-2.5 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div>
+              <label className="text-xs font-semibold text-slate-700">Priority</label>
+              <select
+                value={newPriority}
+                onChange={(e) => setNewPriority(e.target.value as any)}
+                className="w-full mt-1.5 px-3.5 py-2.5 text-xs rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-600/20"
+              >
+                <option value="low">Low (10 XP)</option>
+                <option value="medium">Medium (10 XP)</option>
+                <option value="high">High (20 XP)</option>
+                <option value="urgent">Urgent (20 XP)</option>
+              </select>
             </div>
 
-            <form onSubmit={handleCreateTask} className="flex flex-col gap-3.5">
-              <div>
-                <label className="text-xs font-semibold text-slate-700">Title</label>
-                <input
-                  type="text"
-                  required
-                  value={newTitle}
-                  onChange={(e) => setNewTitle(e.target.value)}
-                  placeholder="e.g. Prepare workshop mentor briefing"
-                  className="w-full mt-1 px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-600/25 focus:border-emerald-600"
-                />
-              </div>
-
-              <div>
-                <label className="text-xs font-semibold text-slate-700">Description</label>
-                <textarea
-                  rows={2}
-                  value={newDesc}
-                  onChange={(e) => setNewDesc(e.target.value)}
-                  placeholder="Instructions and expected deliverables..."
-                  className="w-full mt-1 px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-600/25 focus:border-emerald-600"
-                />
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="text-xs font-semibold text-slate-700">Priority</label>
-                  <select
-                    value={newPriority}
-                    onChange={(e) => setNewPriority(e.target.value as any)}
-                    className="w-full mt-1 px-3 py-2 text-xs rounded-xl border border-slate-200 bg-white"
-                  >
-                    <option value="low">Low (10 XP)</option>
-                    <option value="medium">Medium (10 XP)</option>
-                    <option value="high">High (20 XP)</option>
-                    <option value="urgent">Urgent (20 XP)</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="text-xs font-semibold text-slate-700">Assignee</label>
-                  <select
-                    value={newAssigneeId}
-                    onChange={(e) => setNewAssigneeId(e.target.value)}
-                    className="w-full mt-1 px-3 py-2 text-xs rounded-xl border border-slate-200 bg-white"
-                  >
-                    <option value="">Assign to yourself...</option>
-                    {members.map((m) => (
-                      <option key={m.id} value={m.id}>
-                        {m.full_name} ({m.student_id})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              <label className="flex items-center gap-2 text-xs text-slate-700 font-medium cursor-pointer select-none">
-                <input
-                  type="checkbox"
-                  checked={newReqVerification}
-                  onChange={(e) => setNewReqVerification(e.target.checked)}
-                  className="rounded text-[#0b6b4d]"
-                />
-                <span>Require bureau review before awarding XP</span>
-              </label>
-
-              <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
-                <button
-                  type="button"
-                  onClick={() => setShowCreateModal(false)}
-                  className="px-3.5 py-2 text-xs font-medium rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="px-4 py-2 text-xs font-semibold rounded-xl bg-[#0b6b4d] text-white hover:bg-[#08543c]"
-                >
-                  Create task
-                </button>
-              </div>
-            </form>
+            <div>
+              <label className="text-xs font-semibold text-slate-700">Assignee</label>
+              <select
+                value={newAssigneeId}
+                onChange={(e) => setNewAssigneeId(e.target.value)}
+                className="w-full mt-1.5 px-3.5 py-2.5 text-xs rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-600/20"
+              >
+                <option value="">Assign to yourself...</option>
+                {members.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.full_name} ({m.student_id})
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
-        </div>
-      )}
+
+          <label className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50/70 text-xs text-slate-700 font-medium cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={newReqVerification}
+              onChange={(e) => setNewReqVerification(e.target.checked)}
+              className="rounded text-[#0b6b4d] focus:ring-emerald-600"
+            />
+            <span>Require bureau review before awarding XP</span>
+          </label>
+        </form>
+      </Modal>
 
       {/* Edit Task Modal */}
-      {editingTask && (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/40 backdrop-blur-[2px] animate-backdrop">
-          <div className="bg-white rounded-t-3xl sm:rounded-2xl p-5 sm:p-6 max-w-md w-full shadow-2xl border border-slate-200 flex flex-col gap-4 animate-sheet-up sm:animate-modal-pop max-h-[90vh] overflow-y-auto pb-safe">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-xl bg-emerald-50 text-[#0b6b4d] flex items-center justify-center">
-                  <Pencil className="w-4 h-4" />
-                </div>
-                <div>
-                  <h3 className="font-bold text-sm text-slate-900">Edit Task</h3>
-                  <p className="text-[11px] text-slate-500">Changes are saved to the activity log</p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setEditingTask(null)}
-                className="w-7 h-7 rounded-full hover:bg-slate-100 flex items-center justify-center text-slate-400"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <form onSubmit={handleSaveEdit} className="flex flex-col gap-3.5">
-              <div>
-                <label className="text-xs font-semibold text-slate-700">Title *</label>
-                <input
-                  type="text"
-                  required
-                  value={editTitle}
-                  onChange={(e) => setEditTitle(e.target.value)}
-                  className="w-full mt-1 px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-600"
-                />
-              </div>
-
-              <div>
-                <label className="text-xs font-semibold text-slate-700">Description</label>
-                <textarea
-                  rows={2}
-                  value={editDesc}
-                  onChange={(e) => setEditDesc(e.target.value)}
-                  className="w-full mt-1 px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-600"
-                />
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="text-xs font-semibold text-slate-700">Priority</label>
-                  <select
-                    value={editPriority}
-                    onChange={(e) => setEditPriority(e.target.value as any)}
-                    className="w-full mt-1 px-3 py-2 text-xs rounded-xl border border-slate-200 bg-white"
-                  >
-                    <option value="low">Low</option>
-                    <option value="medium">Medium</option>
-                    <option value="high">High</option>
-                    <option value="urgent">Urgent</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="text-xs font-semibold text-slate-700">Status</label>
-                  <select
-                    value={editStatus}
-                    onChange={(e) => setEditStatus(e.target.value as any)}
-                    className="w-full mt-1 px-3 py-2 text-xs rounded-xl border border-slate-200 bg-white"
-                  >
-                    <option value="todo">To do</option>
-                    <option value="in_progress">In progress</option>
-                    <option value="waiting_verification">In review</option>
-                    <option value="done">Completed</option>
-                  </select>
-                </div>
-              </div>
-
-              <div>
-                <label className="text-xs font-semibold text-slate-700">Due date</label>
-                <input
-                  type="date"
-                  value={editDueAt}
-                  onChange={(e) => setEditDueAt(e.target.value)}
-                  className="w-full mt-1 px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-600"
-                />
-              </div>
-
-              <div className="pt-2 border-t border-slate-100">
-                <label className="text-xs font-semibold text-slate-800 flex items-center justify-between">
-                  <span>Reason for edit *</span>
-                  <span className="text-[10px] text-amber-800 font-medium bg-amber-50 px-1.5 py-0.5 rounded">Audit note</span>
-                </label>
-                <textarea
-                  rows={2}
-                  required
-                  value={editReason}
-                  onChange={(e) => setEditReason(e.target.value)}
-                  placeholder="e.g. Updated deadline after bureau meeting"
-                  className="w-full mt-1 px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-600"
-                />
-              </div>
-
-              <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
-                <button
-                  type="button"
-                  onClick={() => setEditingTask(null)}
-                  className="px-4 py-2 text-xs font-medium rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={isSavingEdit || !editReason.trim()}
-                  className="px-4 py-2 text-xs font-semibold rounded-xl bg-[#0b6b4d] hover:bg-[#08543c] text-white disabled:opacity-50"
-                >
-                  {isSavingEdit ? 'Saving...' : 'Save changes'}
-                </button>
-              </div>
-            </form>
+      <Modal
+        isOpen={Boolean(editingTask)}
+        onClose={() => setEditingTask(null)}
+        maxWidth="lg"
+        icon={<Pencil className="w-4 h-4" />}
+        title="Edit Task"
+        subtitle="Changes are saved to the activity log"
+        footer={
+          <>
+            <button
+              type="button"
+              onClick={() => setEditingTask(null)}
+              className="px-4 py-2 text-xs font-medium rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              form="edit-task-modal-form"
+              disabled={isSavingEdit || !editReason.trim()}
+              className="px-4 py-2 text-xs font-semibold rounded-xl bg-[#0b6b4d] hover:bg-[#08543c] text-white disabled:opacity-50"
+            >
+              {isSavingEdit ? 'Saving...' : 'Save changes'}
+            </button>
+          </>
+        }
+      >
+        <form id="edit-task-modal-form" onSubmit={handleSaveEdit} className="flex flex-col gap-3.5">
+          <div>
+            <label className="text-xs font-semibold text-slate-700">Title *</label>
+            <input
+              type="text"
+              required
+              value={editTitle}
+              onChange={(e) => setEditTitle(e.target.value)}
+              className="w-full mt-1.5 px-3.5 py-2.5 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-600"
+            />
           </div>
-        </div>
-      )}
+
+          <div>
+            <label className="text-xs font-semibold text-slate-700">Description</label>
+            <textarea
+              rows={2}
+              value={editDesc}
+              onChange={(e) => setEditDesc(e.target.value)}
+              className="w-full mt-1.5 px-3.5 py-2.5 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-600"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label className="text-xs font-semibold text-slate-700">Priority</label>
+              <select
+                value={editPriority}
+                onChange={(e) => setEditPriority(e.target.value as any)}
+                className="w-full mt-1.5 px-3 py-2.5 text-xs rounded-xl border border-slate-200 bg-white"
+              >
+                <option value="low">Low</option>
+                <option value="medium">Medium</option>
+                <option value="high">High</option>
+                <option value="urgent">Urgent</option>
+              </select>
+            </div>
+            <div>
+              <label className="text-xs font-semibold text-slate-700">Status</label>
+              <select
+                value={editStatus}
+                onChange={(e) => setEditStatus(e.target.value as any)}
+                className="w-full mt-1.5 px-3 py-2.5 text-xs rounded-xl border border-slate-200 bg-white"
+              >
+                <option value="todo">To do</option>
+                <option value="in_progress">In progress</option>
+                <option value="waiting_verification">In review</option>
+                <option value="done">Completed</option>
+              </select>
+            </div>
+            <div>
+              <label className="text-xs font-semibold text-slate-700">Due date</label>
+              <input
+                type="date"
+                value={editDueAt}
+                onChange={(e) => setEditDueAt(e.target.value)}
+                className="w-full mt-1.5 px-3 py-2.5 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-600"
+              />
+            </div>
+          </div>
+
+          <div className="pt-3 border-t border-slate-100">
+            <label className="text-xs font-semibold text-slate-800 flex items-center justify-between">
+              <span>Reason for edit *</span>
+              <span className="text-[10px] text-amber-800 font-medium bg-amber-50 px-1.5 py-0.5 rounded">Audit note</span>
+            </label>
+            <textarea
+              rows={2}
+              required
+              value={editReason}
+              onChange={(e) => setEditReason(e.target.value)}
+              placeholder="e.g. Updated deadline after bureau meeting"
+              className="w-full mt-1.5 px-3.5 py-2.5 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-600"
+            />
+          </div>
+        </form>
+      </Modal>
 
       {/* Delete Task Modal */}
-      {deletingTask && (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/40 backdrop-blur-[2px] animate-backdrop">
-          <div className="bg-white rounded-t-3xl sm:rounded-2xl p-5 sm:p-6 max-w-md w-full shadow-2xl border border-slate-200 flex flex-col gap-4 animate-sheet-up sm:animate-modal-pop pb-safe">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0 border border-rose-100">
-                <Trash2 className="w-5 h-5" />
-              </div>
-              <div>
-                <h3 className="font-bold text-sm text-slate-900">Move task to Recycle Bin</h3>
-                <p className="text-[11px] text-slate-500">Can be restored anytime by an administrator</p>
-              </div>
-            </div>
-
+      <Modal
+        isOpen={Boolean(deletingTask)}
+        onClose={() => setDeletingTask(null)}
+        maxWidth="md"
+        icon={<Trash2 className="w-4 h-4 text-rose-600" />}
+        title="Move task to Recycle Bin"
+        subtitle="Can be restored anytime by an administrator"
+        footer={
+          <>
+            <button
+              type="button"
+              onClick={() => setDeletingTask(null)}
+              className="px-4 py-2 text-xs font-medium rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={handleConfirmDelete}
+              disabled={isDeletingTask || !deleteReason.trim()}
+              className="px-4 py-2 text-xs font-semibold rounded-xl bg-rose-600 hover:bg-rose-700 text-white disabled:opacity-50"
+            >
+              {isDeletingTask ? 'Moving...' : 'Move to Recycle Bin'}
+            </button>
+          </>
+        }
+      >
+        {deletingTask && (
+          <div className="flex flex-col gap-3.5">
             <div className="p-3.5 rounded-xl bg-rose-50/70 border border-rose-200/80 text-rose-950 text-xs flex items-start gap-2">
               <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
               <p className="text-[11.5px] leading-relaxed text-rose-900">
@@ -660,30 +664,12 @@ export default function TasksPage() {
                 value={deleteReason}
                 onChange={(e) => setDeleteReason(e.target.value)}
                 placeholder="e.g. Merged into another task"
-                className="w-full mt-1.5 px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-rose-500"
+                className="w-full mt-1.5 px-3.5 py-2.5 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-rose-500"
               />
             </div>
-
-            <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
-              <button
-                type="button"
-                onClick={() => setDeletingTask(null)}
-                className="px-4 py-2 text-xs font-medium rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={handleConfirmDelete}
-                disabled={isDeletingTask || !deleteReason.trim()}
-                className="px-4 py-2 text-xs font-semibold rounded-xl bg-rose-600 hover:bg-rose-700 text-white disabled:opacity-50"
-              >
-                {isDeletingTask ? 'Moving...' : 'Move to Recycle Bin'}
-              </button>
-            </div>
           </div>
-        </div>
-      )}
+        )}
+      </Modal>
     </AppShell>
   );
 }

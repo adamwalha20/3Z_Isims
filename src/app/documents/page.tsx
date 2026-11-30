@@ -12,8 +12,8 @@ import {
   Download,
   Search,
   History,
-  X,
 } from 'lucide-react';
+import Modal from '@/components/ui/Modal';
 
 export default function DocumentsPage() {
   const { user, documents, addDocument } = useAuth();
@@ -176,98 +176,93 @@ export default function DocumentsPage() {
       </div>
 
       {/* Upload Modal */}
-      {showUploadModal && (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/40 backdrop-blur-[2px] animate-backdrop">
-          <div className="bg-white rounded-t-3xl sm:rounded-2xl p-5 sm:p-6 max-w-md w-full shadow-2xl border border-slate-200 flex flex-col gap-4 animate-sheet-up sm:animate-modal-pop pb-safe">
-            <div className="flex items-center justify-between">
-              <h3 className="font-bold text-base text-slate-900">{t('documents.uploadModalTitle')}</h3>
-              <button
-                onClick={() => setShowUploadModal(false)}
-                className="w-7 h-7 rounded-full hover:bg-slate-100 flex items-center justify-center text-slate-400"
+      <Modal
+        isOpen={showUploadModal}
+        onClose={() => setShowUploadModal(false)}
+        maxWidth="lg"
+        icon={<Upload className="w-4 h-4" />}
+        title={t('documents.uploadModalTitle')}
+        subtitle="Add a charter, runbook, or handover record to the vault"
+        footer={
+          <>
+            <button
+              type="button"
+              onClick={() => setShowUploadModal(false)}
+              className="px-4 py-2 text-xs font-medium rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+            >
+              {t('common.cancel')}
+            </button>
+            <button
+              type="submit"
+              form="upload-document-form"
+              className="px-4 py-2 text-xs font-semibold rounded-xl bg-[#0b6b4d] text-white hover:bg-[#08543c]"
+            >
+              {t('common.save')}
+            </button>
+          </>
+        }
+      >
+        <form id="upload-document-form" onSubmit={handleUpload} className="flex flex-col gap-3.5">
+          <div>
+            <label className="text-xs font-semibold text-slate-700">{t('documents.documentTitle')} *</label>
+            <input
+              type="text"
+              required
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="e.g. General Assembly Minutes — Nov 2026"
+              className="w-full mt-1 px-3.5 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-[#0b6b4d]"
+            />
+          </div>
+
+          <div>
+            <label className="text-xs font-semibold text-slate-700">{t('tasks.taskDescription')}</label>
+            <textarea
+              rows={2}
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="Short summary of what this document covers..."
+              className="w-full mt-1 px-3.5 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-[#0b6b4d]"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="text-xs font-semibold text-slate-700">{t('documents.documentCategory')}</label>
+              <select
+                value={category}
+                onChange={(e) => setCategory(e.target.value as any)}
+                className="w-full mt-1 px-3 py-2 text-xs rounded-xl border border-slate-200 bg-white focus:outline-none focus:border-[#0b6b4d]"
               >
-                <X className="w-4 h-4" />
-              </button>
+                <option value="charter">Charter & Statutes</option>
+                <option value="finance">Finance & Budget</option>
+                <option value="event_runbook">Event Runbook</option>
+                <option value="handover">Handover Guide</option>
+                <option value="training">Training Material</option>
+                <option value="general">General</option>
+              </select>
             </div>
 
-            <form onSubmit={handleUpload} className="flex flex-col gap-3.5">
-              <div>
-                <label className="text-xs font-semibold text-slate-700">{t('documents.documentTitle')}</label>
-                <input
-                  type="text"
-                  required
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  placeholder="e.g. General Assembly Minutes — Nov 2026"
-                  className="w-full mt-1 px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-[#0b6b4d]"
-                />
-              </div>
-
-              <div>
-                <label className="text-xs font-semibold text-slate-700">{t('tasks.taskDescription')}</label>
-                <textarea
-                  rows={2}
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  placeholder="Short summary of what this document covers..."
-                  className="w-full mt-1 px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-[#0b6b4d]"
-                />
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="text-xs font-semibold text-slate-700">{t('documents.documentCategory')}</label>
-                  <select
-                    value={category}
-                    onChange={(e) => setCategory(e.target.value as any)}
-                    className="w-full mt-1 px-3 py-2 text-xs rounded-xl border border-slate-200 bg-white focus:outline-none focus:border-[#0b6b4d]"
-                  >
-                    <option value="charter">Charter & Statutes</option>
-                    <option value="finance">Finance & Budget</option>
-                    <option value="event_runbook">Event Runbook</option>
-                    <option value="handover">Handover Guide</option>
-                    <option value="training">Training Material</option>
-                    <option value="general">General</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="text-xs font-semibold text-slate-700">{t('documents.documentVisibility')}</label>
-                  <select
-                    value={visibility}
-                    onChange={(e) => setVisibility(e.target.value as any)}
-                    className="w-full mt-1 px-3 py-2 text-xs rounded-xl border border-slate-200 bg-white focus:outline-none focus:border-[#0b6b4d]"
-                  >
-                    <option value="club">All club members</option>
-                    <option value="department">Department only</option>
-                    <option value="restricted">Bureau officers only</option>
-                  </select>
-                </div>
-              </div>
-
-              <div className="p-4 bg-[#f7f8f6] rounded-xl border border-dashed border-slate-300 text-center text-xs text-slate-500">
-                <Upload className="w-5 h-5 mx-auto text-[#0b6b4d] mb-1" />
-                <span>PDF or document archive indexed in the club vault</span>
-              </div>
-
-              <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
-                <button
-                  type="button"
-                  onClick={() => setShowUploadModal(false)}
-                  className="px-4 py-2 text-xs font-medium rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50"
-                >
-                  {t('common.cancel')}
-                </button>
-                <button
-                  type="submit"
-                  className="px-4 py-2 text-xs font-semibold rounded-xl bg-[#0b6b4d] text-white hover:bg-[#08543c]"
-                >
-                  {t('common.save')}
-                </button>
-              </div>
-            </form>
+            <div>
+              <label className="text-xs font-semibold text-slate-700">{t('documents.documentVisibility')}</label>
+              <select
+                value={visibility}
+                onChange={(e) => setVisibility(e.target.value as any)}
+                className="w-full mt-1 px-3 py-2 text-xs rounded-xl border border-slate-200 bg-white focus:outline-none focus:border-[#0b6b4d]"
+              >
+                <option value="club">All club members</option>
+                <option value="department">Department only</option>
+                <option value="restricted">Bureau officers only</option>
+              </select>
+            </div>
           </div>
-        </div>
-      )}
+
+          <div className="p-4 bg-[#f7f8f6] rounded-xl border border-dashed border-slate-300 text-center text-xs text-slate-500">
+            <Upload className="w-5 h-5 mx-auto text-[#0b6b4d] mb-1" />
+            <span>PDF or document archive indexed in the club vault</span>
+          </div>
+        </form>
+      </Modal>
     </AppShell>
   );
 }

@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import AppShell from '@/components/layout/AppShell';
+import Modal from '@/components/ui/Modal';
 import { useAuth } from '@/lib/auth-context';
 import { PhysicalSession, SessionAttendance, AttendancePunctuality } from '@/types/database.types';
 import { getSafeAvatar } from '@/lib/constants/avatars';
@@ -506,31 +507,53 @@ export default function SessionAttendanceClient({ id: sessionId }: { id: string 
         </div>
 
         {/* Correction Modal */}
-        {correctingRecord && (
-          <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-            <div className="bg-white rounded-3xl p-6 max-w-md w-full shadow-2xl space-y-4 animate-in fade-in zoom-in-95 duration-150">
-              <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-                <h3 className="text-base font-extrabold text-slate-900">Correct Attendance Record</h3>
-                <button
-                  onClick={() => setCorrectingRecord(null)}
-                  className="text-slate-400 hover:text-slate-600 text-sm font-bold"
-                >
-                  ✕
-                </button>
-              </div>
-
-              <div className="text-xs text-slate-600 space-y-1">
-                <div>Member: <span className="font-bold text-slate-900">{correctingRecord.member?.full_name}</span></div>
-                <div>Current Status: <span className="font-bold capitalize">{correctingRecord.attendance_status}</span> (+{correctingRecord.xp_awarded} XP)</div>
-              </div>
-
-              <form onSubmit={handleSubmitCorrection} className="space-y-3">
+        <Modal
+          isOpen={Boolean(correctingRecord)}
+          onClose={() => setCorrectingRecord(null)}
+          maxWidth="md"
+          icon={<Edit3 className="w-4 h-4" />}
+          title="Correct Attendance Record"
+          subtitle="Adjust punctuality status and recalculate XP"
+          footer={
+            <>
+              <button
+                type="button"
+                onClick={() => setCorrectingRecord(null)}
+                className="px-4 py-2 rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 font-medium text-xs"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                form="session-attendance-correction-form"
+                disabled={isSavingCorrection}
+                className="px-4 py-2 rounded-xl bg-[#0b6b4d] hover:bg-[#08543c] text-white font-semibold text-xs shadow-xs disabled:opacity-50"
+              >
+                {isSavingCorrection ? 'Saving...' : 'Apply Correction & Adjust XP'}
+              </button>
+            </>
+          }
+        >
+          {correctingRecord && (
+            <div className="flex flex-col gap-3.5">
+              <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/80 text-xs text-slate-600 space-y-1">
                 <div>
-                  <label className="text-[11px] font-bold text-slate-700">New Attendance Status</label>
+                  Member: <span className="font-bold text-slate-900">{correctingRecord.member?.full_name}</span>
+                </div>
+                <div>
+                  Current Status:{' '}
+                  <span className="font-bold capitalize text-slate-900">{correctingRecord.attendance_status}</span> (+
+                  {correctingRecord.xp_awarded} XP)
+                </div>
+              </div>
+
+              <form id="session-attendance-correction-form" onSubmit={handleSubmitCorrection} className="space-y-3.5">
+                <div>
+                  <label className="text-xs font-semibold text-slate-700">New Attendance Status</label>
                   <select
                     value={correctionNewStatus}
                     onChange={(e) => setCorrectionNewStatus(e.target.value as AttendancePunctuality)}
-                    className="w-full mt-1 px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-600 bg-white"
+                    className="w-full mt-1.5 px-3.5 py-2.5 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 bg-white"
                   >
                     <option value="present">Present (On-Time • +{session?.xp_on_time || 15} XP)</option>
                     <option value="late">Late Arrival (+{session?.xp_late || 10} XP)</option>
@@ -540,37 +563,20 @@ export default function SessionAttendanceClient({ id: sessionId }: { id: string 
                 </div>
 
                 <div>
-                  <label className="text-[11px] font-bold text-slate-700">Administrative Reason (Audit Trail)</label>
+                  <label className="text-xs font-semibold text-slate-700">Administrative Reason (Audit Trail) *</label>
                   <input
                     type="text"
                     required
                     value={correctionReason}
                     onChange={(e) => setCorrectionReason(e.target.value)}
                     placeholder="e.g. Verified train delay, medical excuse, or scanner sync error..."
-                    className="w-full mt-1 px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                    className="w-full mt-1.5 px-3.5 py-2.5 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600"
                   />
-                </div>
-
-                <div className="flex items-center justify-end gap-2 pt-2">
-                  <button
-                    type="button"
-                    onClick={() => setCorrectingRecord(null)}
-                    className="px-4 py-2 rounded-xl text-slate-600 hover:bg-slate-100 font-bold text-xs"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={isSavingCorrection}
-                    className="px-5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs shadow-xs disabled:opacity-50"
-                  >
-                    {isSavingCorrection ? 'Saving...' : 'Apply Correction & Adjust XP'}
-                  </button>
                 </div>
               </form>
             </div>
-          </div>
-        )}
+          )}
+        </Modal>
       </div>
     </AppShell>
   );

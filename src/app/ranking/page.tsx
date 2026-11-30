@@ -6,6 +6,7 @@ import { useAuth } from '@/lib/auth-context';
 import { useTranslation } from '@/lib/i18n/context';
 import { getRankLevel, RANK_LEVELS } from '@/types/database.types';
 import { getSafeAvatar } from '@/lib/constants/avatars';
+import Modal from '@/components/ui/Modal';
 import {
   Trophy,
   Medal,
@@ -382,138 +383,127 @@ export default function RankingPage() {
       </div>
 
       {/* Admin XP Adjustment Modal */}
-      {showAdminModal && (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/40 backdrop-blur-[2px] animate-backdrop">
-          <div className="bg-white rounded-t-3xl sm:rounded-2xl p-5 sm:p-6 max-w-md w-full shadow-2xl border border-slate-200 flex flex-col gap-4 animate-sheet-up sm:animate-modal-pop pb-safe">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <ShieldCheck className="w-5 h-5 text-[#0b6b4d]" />
-                <h3 className="font-bold text-sm text-slate-900">Adjust Member XP</h3>
-              </div>
-              <button onClick={() => setShowAdminModal(false)} className="w-7 h-7 rounded-full hover:bg-slate-100 flex items-center justify-center text-slate-400">
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <form onSubmit={handleManualAdjustment} className="flex flex-col gap-3.5">
-              <div>
-                <label className="text-xs font-semibold text-slate-700">Member</label>
-                <select
-                  value={adjUserId}
-                  onChange={(e) => setAdjUserId(e.target.value)}
-                  required
-                  className="w-full mt-1 px-3 py-2 text-xs rounded-xl border border-slate-200 bg-white"
-                >
-                  <option value="">Choose member...</option>
-                  {members.map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.full_name} ({m.student_id})
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="text-xs font-semibold text-slate-700">Points (+/-)</label>
-                <input
-                  type="number"
-                  required
-                  value={adjPoints}
-                  onChange={(e) => setAdjPoints(e.target.value)}
-                  placeholder="15 or -10"
-                  className="w-full mt-1 px-3 py-2 text-xs rounded-xl border border-slate-200"
-                />
-              </div>
-
-              <div>
-                <label className="text-xs font-semibold text-slate-700">Reason</label>
-                <textarea
-                  required
-                  rows={2}
-                  value={adjReason}
-                  onChange={(e) => setAdjReason(e.target.value)}
-                  placeholder="e.g. Helped set up amphitheater AV equipment"
-                  className="w-full mt-1 px-3 py-2 text-xs rounded-xl border border-slate-200"
-                />
-              </div>
-
-              {adjStatus && (
-                <div className="p-2.5 rounded-xl bg-emerald-50 text-emerald-900 text-xs font-medium">{adjStatus}</div>
-              )}
-
-              <div className="flex justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setShowAdminModal(false)}
-                  className="px-3.5 py-2 text-xs font-medium rounded-xl border border-slate-200 text-slate-700"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="px-4 py-2 text-xs font-semibold rounded-xl bg-[#0b6b4d] text-white hover:bg-[#08543c]"
-                >
-                  Save adjustment
-                </button>
-              </div>
-            </form>
+      <Modal
+        isOpen={showAdminModal}
+        onClose={() => setShowAdminModal(false)}
+        maxWidth="md"
+        icon={<ShieldCheck className="w-4 h-4" />}
+        title="Adjust Member XP"
+        subtitle="Award bonus points or record an administrative correction"
+        footer={
+          <>
+            <button
+              type="button"
+              onClick={() => setShowAdminModal(false)}
+              className="px-4 py-2 text-xs font-medium rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              form="adjust-xp-form"
+              className="px-4 py-2 text-xs font-semibold rounded-xl bg-[#0b6b4d] text-white hover:bg-[#08543c]"
+            >
+              Save adjustment
+            </button>
+          </>
+        }
+      >
+        <form id="adjust-xp-form" onSubmit={handleManualAdjustment} className="flex flex-col gap-3.5">
+          <div>
+            <label className="text-xs font-semibold text-slate-700">Member *</label>
+            <select
+              value={adjUserId}
+              onChange={(e) => setAdjUserId(e.target.value)}
+              required
+              className="w-full mt-1.5 px-3.5 py-2.5 text-xs rounded-xl border border-slate-200 bg-white focus:outline-none focus:border-emerald-600"
+            >
+              <option value="">Choose member...</option>
+              {members.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.full_name} ({m.student_id})
+                </option>
+              ))}
+            </select>
           </div>
-        </div>
-      )}
+
+          <div>
+            <label className="text-xs font-semibold text-slate-700">Points (+/-) *</label>
+            <input
+              type="number"
+              required
+              value={adjPoints}
+              onChange={(e) => setAdjPoints(e.target.value)}
+              placeholder="15 or -10"
+              className="w-full mt-1.5 px-3.5 py-2.5 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-600"
+            />
+          </div>
+
+          <div>
+            <label className="text-xs font-semibold text-slate-700">Reason *</label>
+            <textarea
+              required
+              rows={2}
+              value={adjReason}
+              onChange={(e) => setAdjReason(e.target.value)}
+              placeholder="e.g. Helped set up amphitheater AV equipment"
+              className="w-full mt-1.5 px-3.5 py-2.5 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-600"
+            />
+          </div>
+
+          {adjStatus && (
+            <div className="p-2.5 rounded-xl bg-emerald-50 text-emerald-900 text-xs font-medium">{adjStatus}</div>
+          )}
+        </form>
+      </Modal>
 
       {/* XP Rules Modal */}
-      {showRulesModal && (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/40 backdrop-blur-[2px] animate-backdrop">
-          <div className="bg-white rounded-t-3xl sm:rounded-2xl p-5 sm:p-6 max-w-lg w-full shadow-2xl border border-slate-200 flex flex-col gap-4 max-h-[85vh] overflow-y-auto no-scrollbar animate-sheet-up sm:animate-modal-pop pb-safe">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Sliders className="w-4 h-4 text-[#0b6b4d]" />
-                <h3 className="font-bold text-sm text-slate-900">XP Point Rules</h3>
+      <Modal
+        isOpen={showRulesModal}
+        onClose={() => setShowRulesModal(false)}
+        maxWidth="lg"
+        icon={<Sliders className="w-4 h-4" />}
+        title="XP Point Rules"
+        subtitle="Configure point weights across chapter activities"
+        footer={
+          <button
+            type="button"
+            onClick={() => setShowRulesModal(false)}
+            className="px-4 py-2 text-xs font-semibold rounded-xl bg-slate-900 text-white hover:bg-slate-800"
+          >
+            Done
+          </button>
+        }
+      >
+        <div className="flex flex-col gap-2.5">
+          {xpRules.map((rule) => (
+            <div key={rule.id} className="p-3.5 bg-[#f7f8f6] rounded-xl border border-slate-200/80 flex flex-col gap-1.5">
+              <div className="flex items-center justify-between">
+                <span className="font-semibold text-xs text-slate-900">{rule.action_type}</span>
+                <span className="text-xs font-bold text-[#0b6b4d] tabular-nums">{rule.points} XP</span>
               </div>
-              <button onClick={() => setShowRulesModal(false)} className="w-7 h-7 rounded-full hover:bg-slate-100 flex items-center justify-center text-slate-400">
-                <X className="w-4 h-4" />
-              </button>
+              <p className="text-[11px] text-slate-500">{rule.description}</p>
+              <div className="flex items-center justify-between pt-2 border-t border-slate-200/70 text-[11px]">
+                <span className="text-slate-500">
+                  Verification required: <strong className="text-slate-700">{rule.requires_verification ? 'Yes' : 'No'}</strong>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const newPts = prompt(`Enter new points for ${rule.action_type}:`, String(rule.points));
+                    if (newPts && !isNaN(parseInt(newPts, 10))) {
+                      updateXpRule(rule.id, parseInt(newPts, 10), rule.is_active, rule.requires_verification);
+                    }
+                  }}
+                  className="text-[#0b6b4d] font-semibold hover:underline"
+                >
+                  Edit points
+                </button>
+              </div>
             </div>
-
-            <div className="flex flex-col gap-2.5">
-              {xpRules.map((rule) => (
-                <div key={rule.id} className="p-3.5 bg-[#f7f8f6] rounded-xl border border-slate-200/80 flex flex-col gap-1.5">
-                  <div className="flex items-center justify-between">
-                    <span className="font-semibold text-xs text-slate-900">{rule.action_type}</span>
-                    <span className="text-xs font-bold text-[#0b6b4d] tabular-nums">{rule.points} XP</span>
-                  </div>
-                  <p className="text-[11px] text-slate-500">{rule.description}</p>
-                  <div className="flex items-center justify-between pt-2 border-t border-slate-200/70 text-[11px]">
-                    <span className="text-slate-500">
-                      Verification required: <strong className="text-slate-700">{rule.requires_verification ? 'Yes' : 'No'}</strong>
-                    </span>
-                    <button
-                      onClick={() => {
-                        const newPts = prompt(`Enter new points for ${rule.action_type}:`, String(rule.points));
-                        if (newPts && !isNaN(parseInt(newPts, 10))) {
-                          updateXpRule(rule.id, parseInt(newPts, 10), rule.is_active, rule.requires_verification);
-                        }
-                      }}
-                      className="text-[#0b6b4d] font-semibold hover:underline"
-                    >
-                      Edit points
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            <div className="flex justify-end pt-2">
-              <button
-                onClick={() => setShowRulesModal(false)}
-                className="px-4 py-2 text-xs font-semibold rounded-xl bg-slate-900 text-white"
-              >
-                Done
-              </button>
-            </div>
-          </div>
+          ))}
         </div>
-      )}
+      </Modal>
     </AppShell>
   );
 }
