@@ -23,6 +23,7 @@ import {
   Users,
   CheckCircle2,
   Loader2,
+  Mail,
 } from 'lucide-react';
 
 interface CertificateRow {
@@ -75,6 +76,24 @@ function mapSessionTypeToCategory(sessionType?: string): string {
   return 'workshop';
 }
 
+function buildLinkedInCertUrl(cert: CertificateRow): string {
+  const origin = typeof window !== 'undefined' ? window.location.origin : 'https://3-z-isims.vercel.app';
+  const verifyUrl = `${origin}/verify/${encodeURIComponent(cert.verification_code)}`;
+  const d = new Date(cert.issued_date || cert.created_at);
+  const year = isNaN(d.getTime()) ? 2026 : d.getFullYear();
+  const month = isNaN(d.getTime()) ? 1 : d.getMonth() + 1;
+  const params = new URLSearchParams({
+    startTask: 'CERTIFICATION_NAME',
+    name: cert.title,
+    organizationName: '3ZERO Club ISIMS Sfax',
+    issueYear: String(year),
+    issueMonth: String(month),
+    certUrl: verifyUrl,
+    certId: cert.verification_code,
+  });
+  return `https://www.linkedin.com/profile/add?${params.toString()}`;
+}
+
 export default function CertificatesPage() {
   const { user, activeRole, userBureauPositions, members, events, projects } = useAuth();
   const isBureauOrAdmin = activeRole === 'bureau' || activeRole === 'admin';
@@ -98,7 +117,9 @@ export default function CertificatesPage() {
   const [recipientMode, setRecipientMode] = useState<'session' | 'member' | 'custom'>('session');
   const [recipientId, setRecipientId] = useState('');
   const [customRecipientName, setCustomRecipientName] = useState('');
+  const [customRecipientEmail, setCustomRecipientEmail] = useState('');
   const [customStudentId, setCustomStudentId] = useState('');
+  const [sendEmailOnIssue, setSendEmailOnIssue] = useState(true);
   const [title, setTitle] = useState('');
   const [category, setCategory] = useState('workshop');
   const [description, setDescription] = useState('');
@@ -373,21 +394,52 @@ export default function CertificatesPage() {
       if (error) {
         setFormError(error.message || 'Could not save certificate(s).');
       } else if (data && data.length > 0) {
-        setCertificates((prev) => [...(data as CertificateRow[]), ...prev]);
+        const issuedRows = data as CertificateRow[];
+        setCertificates((prev) => [...issuedRows, ...prev]);
+
+        // Auto-email recipients their PDF download, verify link & LinkedIn button
+        let emailSummary = '';
+        if (sendEmailOnIssue) {
+          try {
+            const notifyRes = await fetch('/api/certificates/notify', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                certificates: issuedRows.map((c) => ({
+                  verification_code: c.verification_code,
+                  recipient_id: c.recipient_id,
+                  recipient_name: c.recipient_name,
+                  recipient_email: recipientMode === 'custom' ? customRecipientEmail.trim() || null : null,
+                  title: c.title,
+                  presenter_name: c.presenter_name,
+                  issued_date: c.issued_date,
+                })),
+              }),
+            });
+            const notifyData = await notifyRes.json();
+            if (notifyRes.ok && notifyData.sentCount > 0) {
+              emailSummary = ` · ${notifyData.sentCount} email${notifyData.sentCount > 1 ? 's' : ''} sent!`;
+            }
+          } catch {
+            // Non-blocking
+          }
+        }
+
         setShowIssueModal(false);
         setTitle('');
         setDescription('');
         setRecipientId('');
         setCustomRecipientName('');
+        setCustomRecipientEmail('');
         setCustomStudentId('');
         setSelectedSessionId('');
         setActiveTab('all');
         setSuccessBanner(
-          data.length > 1
-            ? `${data.length} personalized verified certificates were generated automatically for all session attendees!`
-            : `Verified certificate issued for ${data[0].recipient_name}!`
+          (issuedRows.length > 1
+            ? `${issuedRows.length} personalized verified certificates generated automatically`
+            : `Verified certificate issued for ${issuedRows[0].recipient_name}`) + emailSummary
         );
-        setTimeout(() => setSuccessBanner(''), 5000);
+        setTimeout(() => setSuccessBanner(''), 6000);
       }
     } catch (err: any) {
       setFormError(err?.message || 'Unexpected error issuing certificate.');
@@ -603,13 +655,27 @@ export default function CertificatesPage() {
                     </Link>
 
                     {cert.status === 'active' && (
-                      <a
-                        href={`/api/certificates/${encodeURIComponent(cert.verification_code)}/pdf`}
-                        className="px-3 py-1.5 rounded-lg bg-[#0b6b4d] hover:bg-[#08543c] text-white text-[11px] font-semibold flex items-center gap-1 transition-colors"
-                      >
-                        <Download className="w-3 h-3" />
-                        <span>PDF</span>
-                      </a>
+                      <>
+                        <a
+                          href={buildLinkedInCertUrl(cert)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          title="Add this verified credential to your LinkedIn profile"
+                          className="px-2.5 py-1.5 rounded-lg bg-[#0a66c2] hover:bg-[#004182] text-white text-[11px] font-semibold flex items-center gap-1 transition-colors"
+                        >
+                          <svg className="w-3 h-3 fill-current" viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M19 3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14m-.5 15.5v-5.3a3.26 3.26 0 0 0-3.26-3.26c-.85 0-1.84.52-2.28 1.3v-1.11h-2.79v8.37h2.79v-4.93c0-.77.62-1.4 1.39-1.4a1.4 1.4 0 0 1 1.4 1.4v4.93h2.75M6.88 8.56a1.68 1.68 0 0 0 1.68-1.68c0-.93-.75-1.69-1.68-1.69a1.69 1.69 0 0 0-1.69 1.69c0 .93.76 1.68 1.69 1.68m1.39 9.94v-8.37H5.5v8.37h2.77z" />
+                          </svg>
+                          <span>LinkedIn</span>
+                        </a>
+                        <a
+                          href={`/api/certificates/${encodeURIComponent(cert.verification_code)}/pdf`}
+                          className="px-3 py-1.5 rounded-lg bg-[#0b6b4d] hover:bg-[#08543c] text-white text-[11px] font-semibold flex items-center gap-1 transition-colors"
+                        >
+                          <Download className="w-3 h-3" />
+                          <span>PDF</span>
+                        </a>
+                      </>
                     )}
 
                     {(isBureauOrAdmin || cert.presenter_id === user?.id) && (
@@ -809,13 +875,20 @@ export default function CertificatesPage() {
                 ))}
               </select>
             ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <input
                   type="text"
                   required
                   value={customRecipientName}
                   onChange={(e) => setCustomRecipientName(e.target.value)}
-                  placeholder="Full Name (e.g. Yasmine Ben Ali)"
+                  placeholder="Full Name *"
+                  className="w-full px-3.5 py-2.5 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-600"
+                />
+                <input
+                  type="email"
+                  value={customRecipientEmail}
+                  onChange={(e) => setCustomRecipientEmail(e.target.value)}
+                  placeholder="Email (to auto-send PDF)"
                   className="w-full px-3.5 py-2.5 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-600"
                 />
                 <input
@@ -918,6 +991,20 @@ export default function CertificatesPage() {
 
           {/* Interactive Presenter Signature Pad */}
           <SignaturePad value={signatureData} onChange={setSignatureData} presenterName={presenterName} />
+
+          {/* Auto-email delivery toggle */}
+          <label className="flex items-center gap-2.5 p-3 rounded-xl border border-emerald-200/80 bg-emerald-50/50 text-xs text-emerald-950 cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={sendEmailOnIssue}
+              onChange={(e) => setSendEmailOnIssue(e.target.checked)}
+              className="rounded text-[#0b6b4d] focus:ring-emerald-600"
+            />
+            <Mail className="w-4 h-4 text-[#0b6b4d] shrink-0" />
+            <span className="font-medium">
+              Email PDF download, verification code &amp; LinkedIn link to recipients automatically
+            </span>
+          </label>
         </form>
       </Modal>
     </AppShell>

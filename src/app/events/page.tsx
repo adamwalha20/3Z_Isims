@@ -105,6 +105,24 @@ export default function EventsPage() {
 
   // Action Feedback Toast
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string; link?: string } | null>(null);
+  const [copiedGuestLinkId, setCopiedGuestLinkId] = useState<string | null>(null);
+
+  const handleCopyGuestLink = (ev: EventItem) => {
+    const origin = typeof window !== 'undefined' ? window.location.origin : '';
+    const params = new URLSearchParams();
+    if (ev.title) params.set('title', ev.title);
+    if (ev.starts_at) params.set('date', ev.starts_at);
+    if (ev.location) params.set('location', ev.location);
+    const url = `${origin}/events/${encodeURIComponent(ev.id)}/register?${params.toString()}`;
+    navigator.clipboard.writeText(url);
+    setCopiedGuestLinkId(ev.id);
+    setFeedback({
+      type: 'success',
+      text: `Public Guest Registration link copied for "${ev.title}"! Share it with non-member ISIMS students.`,
+      link: `/events/${encodeURIComponent(ev.id)}/register?${params.toString()}`,
+    });
+    setTimeout(() => setCopiedGuestLinkId(null), 2500);
+  };
 
   useEffect(() => {
     const now = new Date();
@@ -1163,6 +1181,21 @@ export default function EventsPage() {
                   <div className="flex items-center gap-1 shrink-0">
                     {item.type === 'event' && item.rawEvent && (
                       <>
+                        <button
+                          type="button"
+                          onClick={() => handleCopyGuestLink(item.rawEvent!)}
+                          title="Copy public Guest QR Registration link"
+                          className={`px-2 py-1.5 rounded-xl text-[11px] font-semibold transition-colors flex items-center gap-1 border ${
+                            copiedGuestLinkId === item.rawEvent.id
+                              ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                              : 'bg-white border-slate-200 text-slate-600 hover:border-emerald-300 hover:text-emerald-800'
+                          }`}
+                        >
+                          <Ticket className="w-3.5 h-3.5" />
+                          <span className="hidden sm:inline">
+                            {copiedGuestLinkId === item.rawEvent.id ? 'Copied' : 'Guest Link'}
+                          </span>
+                        </button>
                         {canEditEvent(permCtx, item.rawEvent) && (
                           <button
                             onClick={() => openEditModal(item.rawEvent!)}

@@ -52,6 +52,82 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const { qrPayload, sessionId, manualMemberId } = body;
 
+    // 0. Guest QR Ticket Check-In (3Z_GUEST:3Z-GUEST-XXXXXX)
+    if (typeof qrPayload === 'string' && qrPayload.trim().startsWith('3Z_GUEST:')) {
+      const ticketCode = qrPayload.trim().replace(/^3Z_GUEST:/, '').trim();
+      const { data: guestTicket, error: guestErr } = await supabase
+        .from('event_guest_tickets')
+        .select('*')
+        .eq('ticket_code', ticketCode)
+        .single();
+
+      if (guestErr || !guestTicket) {
+        return NextResponse.json(
+          { success: false, error: 'Guest QR ticket not found or invalid.' },
+          { status: 404 }
+        );
+      }
+
+      if (guestTicket.checked_in) {
+        return NextResponse.json({
+          success: false,
+          alreadyRegistered: true,
+          message: `Guest already checked in at ${formatTunisTime(guestTicket.checked_in_at || new Date().toISOString())}`,
+          member: {
+            id: guestTicket.id,
+            name: guestTicket.guest_name,
+            position: `Guest Ticket · ${guestTicket.guest_institution || 'ISIMS'}`,
+            avatar: null,
+          },
+          session: {
+            id: guestTicket.event_id,
+            title: guestTicket.event_title,
+          },
+          attendance: {
+            checkedInAt: guestTicket.checked_in_at,
+            arrivalTimeFormatted: formatTunisTime(guestTicket.checked_in_at || new Date().toISOString()),
+            status: 'present',
+            xpAwarded: 0,
+          },
+        });
+      }
+
+      const nowIso = new Date().toISOString();
+      const { error: updateErr } = await supabase
+        .from('event_guest_tickets')
+        .update({
+          checked_in: true,
+          checked_in_at: nowIso,
+          checked_in_by: user.id,
+        })
+        .eq('id', guestTicket.id);
+
+      if (updateErr) {
+        return NextResponse.json({ success: false, error: updateErr.message }, { status: 500 });
+      }
+
+      return NextResponse.json({
+        success: true,
+        alreadyRegistered: false,
+        member: {
+          id: guestTicket.id,
+          name: guestTicket.guest_name,
+          position: `Guest Ticket · ${guestTicket.guest_institution || 'ISIMS'}`,
+          avatar: null,
+        },
+        session: {
+          id: guestTicket.event_id,
+          title: guestTicket.event_title,
+        },
+        attendance: {
+          checkedInAt: nowIso,
+          arrivalTimeFormatted: formatTunisTime(nowIso),
+          status: 'present',
+          xpAwarded: 0,
+        },
+      });
+    }
+
     if (!sessionId) {
       return NextResponse.json({ success: false, error: 'Session ID is required' }, { status: 400 });
     }

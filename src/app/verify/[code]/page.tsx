@@ -68,11 +68,24 @@ async function VerifyCertificateContent({
   }
 
   const isActive = cert.status === 'active';
-  const issuedDate = new Date(cert.issued_date || cert.created_at).toLocaleDateString('en-US', {
+  const issuedDateObj = new Date(cert.issued_date || cert.created_at);
+  const issuedDate = issuedDateObj.toLocaleDateString('en-US', {
     year: 'numeric',
     month: 'long',
     day: 'numeric',
   });
+  const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://3-z-isims.vercel.app';
+  const verifyUrl = `${baseUrl}/verify/${encodeURIComponent(cert.verification_code)}`;
+  const linkedInParams = new URLSearchParams({
+    startTask: 'CERTIFICATION_NAME',
+    name: cert.title,
+    organizationName: '3ZERO Club ISIMS Sfax',
+    issueYear: String(isNaN(issuedDateObj.getTime()) ? 2026 : issuedDateObj.getFullYear()),
+    issueMonth: String(isNaN(issuedDateObj.getTime()) ? 1 : issuedDateObj.getMonth() + 1),
+    certUrl: verifyUrl,
+    certId: cert.verification_code,
+  });
+  const linkedInUrl = `https://www.linkedin.com/profile/add?${linkedInParams.toString()}`;
 
   return (
     <div className="min-h-screen bg-[#f7f8f6] py-8 sm:py-12 px-4 flex flex-col items-center justify-center">
@@ -120,13 +133,26 @@ async function VerifyCertificateContent({
             </div>
 
             {isActive && (
-              <a
-                href={`/api/certificates/${encodeURIComponent(cert.verification_code)}/pdf`}
-                className="px-3.5 py-2 rounded-xl bg-[#0b6b4d] hover:bg-[#08543c] text-white text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-xs"
-              >
-                <Download className="w-3.5 h-3.5" />
-                <span>Download Official PDF</span>
-              </a>
+              <div className="flex items-center gap-2 flex-wrap">
+                <a
+                  href={linkedInUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="px-3.5 py-2 rounded-xl bg-[#0a66c2] hover:bg-[#004182] text-white text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-xs"
+                >
+                  <svg className="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M19 3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14m-.5 15.5v-5.3a3.26 3.26 0 0 0-3.26-3.26c-.85 0-1.84.52-2.28 1.3v-1.11h-2.79v8.37h2.79v-4.93c0-.77.62-1.4 1.39-1.4a1.4 1.4 0 0 1 1.4 1.4v4.93h2.75M6.88 8.56a1.68 1.68 0 0 0 1.68-1.68c0-.93-.75-1.69-1.68-1.69a1.69 1.69 0 0 0-1.69 1.69c0 .93.76 1.68 1.69 1.68m1.39 9.94v-8.37H5.5v8.37h2.77z" />
+                  </svg>
+                  <span>Add to LinkedIn</span>
+                </a>
+                <a
+                  href={`/api/certificates/${encodeURIComponent(cert.verification_code)}/pdf`}
+                  className="px-3.5 py-2 rounded-xl bg-[#0b6b4d] hover:bg-[#08543c] text-white text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-xs"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>Download Official PDF</span>
+                </a>
+              </div>
             )}
           </div>
 
