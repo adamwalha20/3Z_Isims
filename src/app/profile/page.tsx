@@ -180,7 +180,7 @@ export default function ProfilePage() {
 
   return (
     <AppShell>
-      <div className="pt-4 flex flex-col gap-5 max-w-2xl mx-auto w-full pb-20">
+      <div className="pt-4 sm:pt-6 flex flex-col gap-5 max-w-2xl mx-auto w-full stagger-children">
         {/* Status Toast Notifications */}
         {savedMessage && (
           <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs font-bold flex items-center justify-between shadow-xs animate-in fade-in">
@@ -204,27 +204,27 @@ export default function ProfilePage() {
         )}
 
         {/* Profile Digital Badge Header */}
-        <section className="rounded-3xl overflow-hidden card-luminous bg-white border border-emerald-100 shadow-md">
-          <div className="badge-gradient p-5 text-white flex items-center justify-between">
+        <section className="rounded-2xl overflow-hidden surface-card">
+          <div className="bg-[#0b6b4d] px-4 sm:px-5 py-4 text-white flex items-center justify-between gap-2">
             <div>
-              <span className="text-[10px] font-bold tracking-wider uppercase text-emerald-200">
-                Official Digital Member ID
+              <span className="text-[10.5px] font-medium text-emerald-100/90">
+                Member Profile & Pass
               </span>
-              <h1 className="text-xl font-extrabold tracking-tight">3ZERO CLUB ISIMS</h1>
+              <h1 className="text-base sm:text-lg font-bold tracking-tight">3ZERO Club ISIMS</h1>
             </div>
-            <span className="px-3 py-1 rounded-full bg-white/20 backdrop-blur-md text-xs font-bold border border-white/30">
-              {user?.student_id || '#ZEC-8891'}
+            <span className="px-2.5 py-1 rounded-lg bg-white/15 text-xs font-mono font-semibold border border-white/20 shrink-0">
+              {user?.student_id || 'ISIMS'}
             </span>
           </div>
 
-          <div className="p-5 flex flex-col gap-4">
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex items-center gap-4 min-w-0">
+          <div className="p-4 sm:p-5 flex flex-col gap-4">
+            <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3.5">
+              <div className="flex items-center gap-3.5 min-w-0">
                 <div className="relative shrink-0 group">
                   <img
                     src={getSafeAvatar(user?.avatar_path || avatarPath)}
                     alt={user?.full_name || 'Profile'}
-                    className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl object-cover ring-2 ring-emerald-500 shadow-md group-hover:opacity-90 transition-opacity"
+                    className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl object-cover border border-slate-200 shadow-xs group-hover:opacity-90 transition-opacity"
                   />
                   {isUploadingAvatar ? (
                     <div className="absolute inset-0 rounded-2xl bg-black/60 flex items-center justify-center text-white">
@@ -233,7 +233,7 @@ export default function ProfilePage() {
                   ) : (
                     <label
                       htmlFor="badge-avatar-upload"
-                      className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white flex items-center justify-center ring-2 ring-white shadow-xs cursor-pointer transition-transform hover:scale-110"
+                      className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-[#0b6b4d] hover:bg-[#08543c] text-white flex items-center justify-center ring-2 ring-white shadow-xs cursor-pointer transition-transform hover:scale-110"
                       title="Upload new profile picture"
                     >
                       <Camera className="w-3.5 h-3.5" />
@@ -250,22 +250,22 @@ export default function ProfilePage() {
                 </div>
 
                 <div className="min-w-0 flex-1">
-                  <h2 className="text-lg font-black text-slate-900 truncate leading-tight">
+                  <h2 className="text-base sm:text-lg font-bold text-slate-900 truncate leading-tight">
                     {user?.full_name}
                   </h2>
-                  <p className="font-mono text-xs text-slate-500 font-semibold mt-0.5">
-                    {user?.student_id || 'ID Pending'} • {user?.study_field || 'Computer Science'}
+                  <p className="text-xs text-slate-500 font-medium mt-0.5 truncate">
+                    <span className="font-mono">{user?.student_id || 'ID Pending'}</span> · {user?.study_field || 'Computer Science'}
                   </p>
-                  <p className="text-[11px] text-slate-400 font-mono truncate">{user?.email}</p>
+                  <p className="text-[11px] text-slate-400 font-mono truncate mt-0.5">{user?.email}</p>
                 </div>
               </div>
 
               <button
                 onClick={() => setIsEditing(!isEditing)}
-                className="px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-bold flex items-center gap-1.5 transition-colors shrink-0 border border-emerald-200"
+                className="self-start sm:self-auto px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold flex items-center gap-1.5 transition-colors shrink-0"
               >
                 <Edit3 className="w-3.5 h-3.5" />
-                <span>{isEditing ? 'Close Editor' : 'Edit Profile'}</span>
+                <span>{isEditing ? 'Close editor' : 'Edit profile'}</span>
               </button>
             </div>
 

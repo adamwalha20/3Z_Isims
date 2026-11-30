@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { useAuth } from '@/lib/auth-context';
-import { Mail, ArrowLeft, CheckCircle } from 'lucide-react';
+import { Mail, ArrowLeft, CheckCircle2 } from 'lucide-react';
 
 export default function ForgotPasswordPage() {
   const { resetPassword } = useAuth();
@@ -17,54 +17,54 @@ export default function ForgotPasswordPage() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col justify-center items-center p-4 bg-[#f4f9f6]">
-      <div className="w-full max-w-md flex flex-col gap-5">
+    <div className="min-h-screen flex flex-col justify-center items-center p-4 sm:p-6 bg-campus-grid">
+      <div className="w-full max-w-[400px] flex flex-col gap-5 animate-page-enter">
         <Link
           href="/login"
-          className="self-start inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 hover:text-emerald-700"
+          className="self-start inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-[#0b6b4d] transition-colors"
         >
           <ArrowLeft className="w-4 h-4" />
           <span>Back to sign in</span>
         </Link>
 
-        <div className="bg-white rounded-3xl p-6 sm:p-8 shadow-xl border border-emerald-900/10 flex flex-col gap-4">
+        <div className="surface-card p-6 sm:p-7 flex flex-col gap-4">
           <div>
-            <h1 className="text-lg font-extrabold text-slate-900">Reset Password</h1>
-            <p className="text-xs text-slate-500 mt-1">
-              Enter your registered ISIMS club email to receive password recovery instructions.
+            <h1 className="text-xl font-bold text-slate-900 tracking-[-0.02em]">Reset your password</h1>
+            <p className="text-xs text-slate-500 mt-1 leading-relaxed">
+              Enter the email linked to your club account and we&apos;ll send you a reset link.
             </p>
           </div>
 
           {submitted ? (
-            <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-900 flex flex-col items-center text-center gap-2">
-              <CheckCircle className="w-6 h-6 text-emerald-700" />
-              <span className="text-xs font-bold">Password Reset Instructions Sent</span>
-              <p className="text-[11px] text-emerald-800">
-                Please check your university mailbox ({email}) to finalize your credential recovery.
+            <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200/80 text-emerald-950 flex flex-col items-center text-center gap-2 animate-card-rise">
+              <CheckCircle2 className="w-6 h-6 text-[#0b6b4d]" />
+              <span className="text-xs font-bold">Check your inbox</span>
+              <p className="text-[11.5px] text-emerald-800 leading-relaxed">
+                If an account exists for <strong>{email}</strong>, a password reset link is on its way.
               </p>
             </div>
           ) : (
             <form onSubmit={handleSubmit} className="flex flex-col gap-4">
               <div>
-                <label className="text-xs font-bold text-slate-700">Account Email</label>
-                <div className="relative mt-1">
+                <label className="text-xs font-semibold text-slate-700">Email address</label>
+                <div className="relative mt-1.5">
                   <input
                     type="email"
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder="member@isims.u-sfax.tn"
-                    className="w-full pl-9 pr-3 py-2.5 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                    placeholder="student@isims.u-sfax.tn"
+                    className="w-full pl-9 pr-3 py-2.5 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-[#0b6b4d]"
                   />
-                  <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
+                  <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                 </div>
               </div>
 
               <button
                 type="submit"
-                className="w-full py-3 px-4 rounded-xl bg-emerald-700 text-white font-bold text-xs hover:bg-emerald-800 active:scale-95 transition-all shadow-sm"
+                className="w-full py-2.5 px-4 rounded-xl bg-[#0b6b4d] text-white font-semibold text-xs hover:bg-[#08543c] transition-all shadow-2xs"
               >
-                Send Reset Link
+                Send reset link
               </button>
             </form>
           )}

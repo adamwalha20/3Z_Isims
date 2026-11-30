@@ -137,24 +137,22 @@ export default function ProjectsPage() {
 
   return (
     <AppShell>
-      <div className="pt-4 flex flex-col gap-4 max-w-4xl mx-auto w-full pb-20">
-        {/* =========================================================================
-            1. TOP ACTION & CONTEXT STRIP (Stitch Screen 2)
-        ========================================================================= */}
-        <div className="flex items-center justify-between px-1">
-          <div className="flex items-center gap-2.5">
-            <span className="p-2.5 rounded-2xl bg-emerald-100 text-emerald-800 flex items-center justify-center shadow-xs">
+      <div className="pt-4 sm:pt-6 flex flex-col gap-4 max-w-4xl mx-auto w-full stagger-children">
+        {/* Header */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-0.5">
+          <div className="flex items-center gap-3">
+            <span className="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-200/70 text-[#0b6b4d] flex items-center justify-center shrink-0">
               <Rocket className="w-5 h-5" />
             </span>
             <div>
-              <h1 className="font-extrabold text-lg sm:text-xl text-slate-900">{t('projects.title')}</h1>
+              <h1 className="font-bold text-lg sm:text-xl text-slate-900 tracking-[-0.02em]">{t('projects.title')}</h1>
               <p className="text-xs text-slate-500">{t('projects.subtitle')}</p>
             </div>
           </div>
 
           <button
             onClick={() => setShowProposeModal(true)}
-            className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-700 text-white font-bold text-xs shadow-md hover:bg-emerald-800 active:scale-95 transition-all"
+            className="self-start sm:self-auto flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#0b6b4d] text-white font-semibold text-xs shadow-2xs hover:bg-[#08543c] transition-colors"
           >
             <Plus className="w-4 h-4" />
             <span>{t('projects.proposeProject')}</span>

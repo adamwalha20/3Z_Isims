@@ -10,27 +10,19 @@ import {
   Search,
   List,
   Kanban,
-  Paperclip,
-  MessageSquare,
   Clock,
-  Calendar,
-  Send,
-  SlidersHorizontal,
-  ChevronDown,
   Flame,
   Plus,
   CheckCircle2,
-  XCircle,
-  AlertCircle,
-  ShieldAlert,
   Pencil,
   Trash2,
   AlertTriangle,
+  X,
 } from 'lucide-react';
 import { canEditTask, canDeleteTask } from '@/lib/permissions/permission-checks';
 
 export default function TasksPage() {
-  const { t, isRtl } = useTranslation();
+  const { t } = useTranslation();
   const {
     user,
     activeRole,
@@ -38,7 +30,6 @@ export default function TasksPage() {
     isAdmin,
     tasks,
     members,
-    toggleTaskDone,
     submitTaskForVerification,
     verifyTask,
     addTask,
@@ -49,9 +40,8 @@ export default function TasksPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [viewMode, setViewMode] = useState<'list' | 'board'>('list');
   const [selectedFilter, setSelectedFilter] = useState<'all' | 'todo' | 'in_progress' | 'waiting_verification' | 'done'>('all');
-  const [priorityFilter, setPriorityFilter] = useState<'all' | 'urgent' | 'high'>('all');
+  const [priorityFilter] = useState<'all' | 'urgent' | 'high'>('all');
 
-  // Task creation state (Bureau & Admin only)
   const isBureauOrAdmin = activeRole === 'bureau' || activeRole === 'admin' || isAdmin;
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [newTitle, setNewTitle] = useState('');
@@ -60,11 +50,9 @@ export default function TasksPage() {
   const [newAssigneeId, setNewAssigneeId] = useState('');
   const [newReqVerification, setNewReqVerification] = useState(true);
 
-  // Revision Modal State
   const [rejectModalTask, setRejectModalTask] = useState<Task | null>(null);
   const [rejectionNote, setRejectionNote] = useState('');
 
-  // Edit / Delete Task State
   const [editingTask, setEditingTask] = useState<Task | null>(null);
   const [editTitle, setEditTitle] = useState('');
   const [editDesc, setEditDesc] = useState('');
@@ -86,13 +74,13 @@ export default function TasksPage() {
     departmentId: (user as any)?.department_id,
   };
 
-  const openEditModal = (t: Task) => {
-    setEditingTask(t);
-    setEditTitle(t.title || '');
-    setEditDesc(t.description || '');
-    setEditPriority(t.priority || 'medium');
-    setEditStatus(t.status || 'todo');
-    setEditDueAt(t.due_at ? t.due_at.slice(0, 10) : '');
+  const openEditModal = (tk: Task) => {
+    setEditingTask(tk);
+    setEditTitle(tk.title || '');
+    setEditDesc(tk.description || '');
+    setEditPriority(tk.priority || 'medium');
+    setEditStatus(tk.status || 'todo');
+    setEditDueAt(tk.due_at ? tk.due_at.slice(0, 10) : '');
     setEditReason('');
   };
 
@@ -137,39 +125,36 @@ export default function TasksPage() {
     }
   };
 
-  // Check if task is assigned to current user
   const currentUserId = user?.id || 'usr-admin-001';
-  const isMyTask = (t: Task) =>
-    t.assignees?.some((a) => a.id === user?.id || a.id === currentUserId) ||
-    t.creator_id === user?.id ||
-    t.creator_id === currentUserId;
+  const isMyTask = (tk: Task) =>
+    tk.assignees?.some((a) => a.id === user?.id || a.id === currentUserId) ||
+    tk.creator_id === user?.id ||
+    tk.creator_id === currentUserId;
 
-  // Filter tasks based on role, search & status filters
-  const filteredTasks = tasks.filter((t) => {
-    // Ordinary members only see tasks assigned to them or created for them
+  const filteredTasks = tasks.filter((tk) => {
     if (activeRole === 'member' && !isAdmin) {
-      if (!isMyTask(t)) return false;
+      if (!isMyTask(tk)) return false;
     }
 
     const matchesSearch =
-      t.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      (t.description && t.description.toLowerCase().includes(searchQuery.toLowerCase()));
+      tk.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      (tk.description && tk.description.toLowerCase().includes(searchQuery.toLowerCase()));
 
     if (!matchesSearch) return false;
 
-    if (priorityFilter === 'urgent' && t.priority !== 'urgent') return false;
-    if (priorityFilter === 'high' && t.priority !== 'high' && t.priority !== 'urgent') return false;
+    if (priorityFilter === 'urgent' && tk.priority !== 'urgent') return false;
+    if (priorityFilter === 'high' && tk.priority !== 'high' && tk.priority !== 'urgent') return false;
 
-    if (selectedFilter !== 'all' && t.status !== selectedFilter) return false;
+    if (selectedFilter !== 'all' && tk.status !== selectedFilter) return false;
 
     return true;
   });
 
-  const todoTasks = filteredTasks.filter((t) => t.status === 'todo');
-  const inProgressTasks = filteredTasks.filter((t) => t.status === 'in_progress');
-  const waitingTasks = filteredTasks.filter((t) => t.status === 'waiting_verification');
-  const completedTasks = filteredTasks.filter((t) => t.status === 'done');
-  const urgentCount = filteredTasks.filter((t) => t.priority === 'urgent' && t.status !== 'done').length;
+  const todoTasks = filteredTasks.filter((tk) => tk.status === 'todo');
+  const inProgressTasks = filteredTasks.filter((tk) => tk.status === 'in_progress');
+  const waitingTasks = filteredTasks.filter((tk) => tk.status === 'waiting_verification');
+  const completedTasks = filteredTasks.filter((tk) => tk.status === 'done');
+  const urgentCount = filteredTasks.filter((tk) => tk.priority === 'urgent' && tk.status !== 'done').length;
 
   const handleCreateTask = (e: React.FormEvent) => {
     e.preventDefault();
@@ -183,7 +168,7 @@ export default function TasksPage() {
       status: 'todo',
       priority: newPriority,
       creator_id: user?.id || 'usr-default',
-      assignees: assignedMember ? [assignedMember] : (user ? [user] : []),
+      assignees: assignedMember ? [assignedMember] : user ? [user] : [],
       requires_verification: newReqVerification,
       due_at: new Date(Date.now() + 86400000 * 3).toISOString(),
     });
@@ -196,72 +181,74 @@ export default function TasksPage() {
 
   return (
     <AppShell>
-      <div className="pt-4 flex flex-col gap-4 max-w-4xl mx-auto w-full pb-20">
-        {/* =========================================================================
-            1. OVERVIEW METRICS STRIP
-        ========================================================================= */}
-        <section className="bg-white rounded-xl p-3 border border-slate-200 shadow-xs">
-          <div className="grid grid-cols-4 gap-2 text-center">
-            <div className="flex flex-col items-center justify-center py-2 px-1 rounded-lg bg-emerald-50/60 border border-emerald-100/80">
-              <span className="text-lg font-bold text-emerald-800 leading-tight">
-                {filteredTasks.filter((t) => t.status !== 'done').length}
-              </span>
-              <span className="text-[10px] font-semibold uppercase tracking-wider text-emerald-800/80 mt-0.5">
-                {t('common.active')}
+      <div className="pt-4 sm:pt-6 flex flex-col gap-4 max-w-5xl mx-auto w-full stagger-children">
+        {/* Page Header + Overview Metrics */}
+        <section className="surface-card p-4 sm:p-5 flex flex-col gap-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h1 className="font-bold text-lg sm:text-xl text-slate-900 tracking-[-0.02em]">{t('tasks.title')}</h1>
+              <p className="text-xs text-slate-500 mt-0.5">Track deliverables, team assignments, and review status</p>
+            </div>
+            {isBureauOrAdmin && (
+              <button
+                onClick={() => setShowCreateModal(true)}
+                className="self-start sm:self-auto px-3.5 py-2 rounded-xl bg-[#0b6b4d] text-white font-semibold text-xs flex items-center gap-1.5 hover:bg-[#08543c] transition-colors shadow-2xs"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Assign new task</span>
+              </button>
+            )}
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 tabular-nums">
+            <div className="p-3 rounded-xl bg-[#f7f8f6] border border-slate-200/70 flex flex-col">
+              <span className="text-[11px] font-medium text-slate-500">{t('common.active')}</span>
+              <span className="text-xl font-bold text-slate-900 mt-0.5">
+                {filteredTasks.filter((tk) => tk.status !== 'done').length}
               </span>
             </div>
-            <div className="flex flex-col items-center justify-center py-2 px-1 rounded-lg bg-rose-50/60 border border-rose-100/80">
-              <div className="flex items-center gap-0.5">
-                <span className="text-lg font-bold text-rose-700 leading-tight">{urgentCount}</span>
-                <Flame className="w-3.5 h-3.5 text-rose-600 fill-rose-600" />
-              </div>
-              <span className="text-[10px] font-semibold uppercase tracking-wider text-rose-700 mt-0.5">
+            <div className="p-3 rounded-xl bg-rose-50/50 border border-rose-200/60 flex flex-col">
+              <span className="text-[11px] font-medium text-rose-700 inline-flex items-center gap-1">
                 {t('common.urgent')}
+                {urgentCount > 0 && <Flame className="w-3 h-3 text-rose-600" />}
               </span>
+              <span className="text-xl font-bold text-rose-700 mt-0.5">{urgentCount}</span>
             </div>
-            <div className="flex flex-col items-center justify-center py-2 px-1 rounded-lg bg-amber-50/60 border border-amber-100/80">
-              <span className="text-lg font-bold text-amber-800 leading-tight">
-                {waitingTasks.length}
-              </span>
-              <span className="text-[10px] font-semibold uppercase tracking-wider text-amber-800 mt-0.5">
-                {t('tasks.statusInReview')}
-              </span>
+            <div className="p-3 rounded-xl bg-amber-50/50 border border-amber-200/60 flex flex-col">
+              <span className="text-[11px] font-medium text-amber-800">{t('tasks.statusInReview')}</span>
+              <span className="text-xl font-bold text-amber-900 mt-0.5">{waitingTasks.length}</span>
             </div>
-            <div className="flex flex-col items-center justify-center py-2 px-1 rounded-lg bg-slate-50 border border-slate-200">
-              <span className="text-lg font-bold text-slate-800 leading-tight">
-                {completedTasks.length}
-              </span>
-              <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-600 mt-0.5">
-                {t('tasks.statusCompleted')}
-              </span>
+            <div className="p-3 rounded-xl bg-emerald-50/50 border border-emerald-200/60 flex flex-col">
+              <span className="text-[11px] font-medium text-emerald-800">{t('tasks.statusCompleted')}</span>
+              <span className="text-xl font-bold text-[#0b6b4d] mt-0.5">{completedTasks.length}</span>
             </div>
           </div>
         </section>
 
-        {/* =========================================================================
-            2. SEARCH, SEGMENTED SWITCHER & TASK CREATION BUTTON
-        ========================================================================= */}
+        {/* Search, View Switcher & Status Filters */}
         <section className="flex flex-col gap-2.5">
-          <div className="flex items-center gap-2">
-            <div className="flex-1 flex items-center bg-white px-3 py-2 rounded-lg shadow-xs border border-slate-200">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+            <div className="flex-1 flex items-center bg-white px-3.5 py-2 rounded-xl border border-slate-200/90 shadow-2xs focus-within:border-emerald-600 focus-within:ring-2 focus-within:ring-emerald-600/15 transition-all">
               <Search className="w-4 h-4 text-slate-400 shrink-0" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search assigned tasks, topics..."
-                className="w-full bg-transparent border-0 p-0 pl-2 focus:outline-none focus:ring-0 text-slate-900 placeholder:text-slate-400 text-xs font-medium"
+                placeholder="Search tasks by title or topic..."
+                className="w-full bg-transparent border-0 p-0 pl-2.5 focus:outline-none focus:ring-0 text-slate-900 placeholder:text-slate-400 text-xs"
               />
+              {searchQuery && (
+                <button onClick={() => setSearchQuery('')} className="text-slate-400 hover:text-slate-600">
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
             </div>
 
-            {/* Segmented Switcher (List vs Board) */}
-            <div className="flex items-center bg-slate-100 p-1 rounded-xl shadow-inner shrink-0">
+            <div className="flex items-center bg-slate-200/60 p-1 rounded-xl self-start sm:self-auto shrink-0">
               <button
                 onClick={() => setViewMode('list')}
-                className={`flex items-center gap-1 px-3 py-1 rounded-lg text-xs font-bold transition-all ${
-                  viewMode === 'list'
-                    ? 'bg-white text-emerald-800 shadow-xs'
-                    : 'text-slate-500 hover:text-slate-900'
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+                  viewMode === 'list' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
                 <List className="w-3.5 h-3.5" />
@@ -269,89 +256,44 @@ export default function TasksPage() {
               </button>
               <button
                 onClick={() => setViewMode('board')}
-                className={`flex items-center gap-1 px-3 py-1 rounded-lg text-xs font-bold transition-all ${
-                  viewMode === 'board'
-                    ? 'bg-white text-emerald-800 shadow-xs'
-                    : 'text-slate-500 hover:text-slate-900'
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+                  viewMode === 'board' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
                 <Kanban className="w-3.5 h-3.5" />
                 <span>Board</span>
               </button>
             </div>
-
-            {/* Task Creation Button: Strictly Bureau & Admin Only */}
-            {isBureauOrAdmin && (
-              <button
-                onClick={() => setShowCreateModal(true)}
-                className="px-3 py-2 rounded-xl bg-emerald-700 text-white font-bold text-xs flex items-center gap-1 hover:bg-emerald-800 shrink-0 shadow-xs"
-              >
-                <Plus className="w-4 h-4" />
-                <span className="hidden sm:inline">New Task</span>
-              </button>
-            )}
           </div>
 
-          {/* Simple Filters: All, To do, In progress, Waiting for verification, Completed */}
-          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
-            <button
-              onClick={() => setSelectedFilter('all')}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all shrink-0 ${
-                selectedFilter === 'all'
-                  ? 'bg-emerald-800 text-white shadow-xs'
-                  : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
-              }`}
-            >
-              All Tasks ({tasks.length})
-            </button>
-            <button
-              onClick={() => setSelectedFilter('todo')}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all shrink-0 ${
-                selectedFilter === 'todo'
-                  ? 'bg-emerald-800 text-white shadow-xs'
-                  : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
-              }`}
-            >
-              To Do ({todoTasks.length})
-            </button>
-            <button
-              onClick={() => setSelectedFilter('in_progress')}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all shrink-0 ${
-                selectedFilter === 'in_progress'
-                  ? 'bg-emerald-800 text-white shadow-xs'
-                  : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
-              }`}
-            >
-              In Progress ({inProgressTasks.length})
-            </button>
-            <button
-              onClick={() => setSelectedFilter('waiting_verification')}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all shrink-0 ${
-                selectedFilter === 'waiting_verification'
-                  ? 'bg-amber-600 text-white shadow-xs'
-                  : 'bg-white text-amber-800 border border-amber-200 hover:bg-amber-50'
-              }`}
-            >
-              Waiting for Verification ({waitingTasks.length})
-            </button>
-            <button
-              onClick={() => setSelectedFilter('done')}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all shrink-0 ${
-                selectedFilter === 'done'
-                  ? 'bg-emerald-800 text-white shadow-xs'
-                  : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
-              }`}
-            >
-              Completed ({completedTasks.length})
-            </button>
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1 tabular-nums">
+            {(
+              [
+                { key: 'all', label: `All (${tasks.length})` },
+                { key: 'todo', label: `To do (${todoTasks.length})` },
+                { key: 'in_progress', label: `In progress (${inProgressTasks.length})` },
+                { key: 'waiting_verification', label: `In review (${waitingTasks.length})` },
+                { key: 'done', label: `Completed (${completedTasks.length})` },
+              ] as const
+            ).map((f) => (
+              <button
+                key={f.key}
+                onClick={() => setSelectedFilter(f.key)}
+                className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all shrink-0 border ${
+                  selectedFilter === f.key
+                    ? 'bg-slate-900 text-white border-slate-900'
+                    : 'bg-white text-slate-600 border-slate-200/90 hover:bg-slate-50'
+                }`}
+              >
+                {f.label}
+              </button>
+            ))}
           </div>
         </section>
 
-        {/* =========================================================================
-            3. TASKS CONTENT (LIST vs KANBAN)
-        ========================================================================= */}
+        {/* Tasks List vs Mobile-Swipeable Kanban Board */}
         {viewMode === 'list' ? (
-          <div className="flex flex-col gap-2.5">
+          <div className="flex flex-col gap-2.5 stagger-children">
             {filteredTasks.length > 0 ? (
               filteredTasks.map((task) => (
                 <TaskListItem
@@ -372,136 +314,87 @@ export default function TasksPage() {
                 />
               ))
             ) : (
-              <div className="p-8 bg-white rounded-xl border border-slate-200 text-center text-slate-400 text-xs">
-                No tasks found in this section.
+              <div className="surface-card p-10 text-center text-slate-400 text-xs">
+                No tasks match your current filters.
               </div>
             )}
           </div>
         ) : (
-          /* KANBAN BOARD VIEW */
-          <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
-            {/* Column 1: To Do */}
-            <div className="flex flex-col gap-2">
-              <div className="flex items-center justify-between pb-1.5 border-b border-slate-200">
-                <span className="text-xs font-bold uppercase tracking-wider text-slate-600">
-                  To Do ({todoTasks.length})
-                </span>
-              </div>
-              {todoTasks.map((task) => (
-                <TaskBoardCard
-                  key={task.id}
-                  task={task}
-                  isBureauOrAdmin={isBureauOrAdmin}
-                  canEdit={canEditTask(permCtx, task)}
-                  canDelete={canDeleteTask(permCtx, task)}
-                  onEdit={() => openEditModal(task)}
-                  onDelete={() => {
-                    setDeletingTask(task);
-                    setDeleteReason('');
-                  }}
-                  onSubmit={() => submitTaskForVerification(task.id)}
-                />
-              ))}
-            </div>
+          /* Horizontal snap scroll on mobile/tablet, 4-column grid on desktop */
+          <div className="flex lg:grid lg:grid-cols-4 gap-3 overflow-x-auto lg:overflow-visible snap-x snap-mandatory pb-3 no-scrollbar -mx-1 px-1">
+            {[
+              { title: 'To do', items: todoTasks, dot: 'bg-slate-400' },
+              { title: 'In progress', items: inProgressTasks, dot: 'bg-blue-500' },
+              { title: 'In review', items: waitingTasks, dot: 'bg-amber-500' },
+              { title: 'Completed', items: completedTasks, dot: 'bg-emerald-600' },
+            ].map((col) => (
+              <div
+                key={col.title}
+                className="min-w-[268px] sm:min-w-[280px] lg:min-w-0 snap-start bg-slate-100/80 border border-slate-200/70 rounded-2xl p-3 flex flex-col gap-2.5"
+              >
+                <div className="flex items-center justify-between px-1">
+                  <div className="flex items-center gap-2">
+                    <span className={`w-2 h-2 rounded-full ${col.dot}`} />
+                    <span className="text-xs font-bold text-slate-800">{col.title}</span>
+                  </div>
+                  <span className="text-[11px] font-semibold text-slate-500 tabular-nums">{col.items.length}</span>
+                </div>
 
-            {/* Column 2: In Progress */}
-            <div className="flex flex-col gap-2">
-              <div className="flex items-center justify-between pb-1.5 border-b border-slate-200">
-                <span className="text-xs font-bold uppercase tracking-wider text-blue-700">
-                  In Progress ({inProgressTasks.length})
-                </span>
+                {col.items.length === 0 ? (
+                  <div className="py-8 text-center text-[11px] text-slate-400 border border-dashed border-slate-200 rounded-xl">
+                    Empty
+                  </div>
+                ) : (
+                  col.items.map((task) => (
+                    <TaskBoardCard
+                      key={task.id}
+                      task={task}
+                      isBureauOrAdmin={isBureauOrAdmin}
+                      canEdit={canEditTask(permCtx, task)}
+                      canDelete={canDeleteTask(permCtx, task)}
+                      onEdit={() => openEditModal(task)}
+                      onDelete={() => {
+                        setDeletingTask(task);
+                        setDeleteReason('');
+                      }}
+                      onSubmit={col.title === 'To do' || col.title === 'In progress' ? () => submitTaskForVerification(task.id) : undefined}
+                      onApprove={col.title === 'In review' ? () => verifyTask(task.id, true) : undefined}
+                      onReject={col.title === 'In review' ? () => setRejectModalTask(task) : undefined}
+                    />
+                  ))
+                )}
               </div>
-              {inProgressTasks.map((task) => (
-                <TaskBoardCard
-                  key={task.id}
-                  task={task}
-                  isBureauOrAdmin={isBureauOrAdmin}
-                  canEdit={canEditTask(permCtx, task)}
-                  canDelete={canDeleteTask(permCtx, task)}
-                  onEdit={() => openEditModal(task)}
-                  onDelete={() => {
-                    setDeletingTask(task);
-                    setDeleteReason('');
-                  }}
-                  onSubmit={() => submitTaskForVerification(task.id)}
-                />
-              ))}
-            </div>
-
-            {/* Column 3: Waiting Verification */}
-            <div className="flex flex-col gap-2">
-              <div className="flex items-center justify-between pb-1.5 border-b border-slate-200">
-                <span className="text-xs font-bold uppercase tracking-wider text-amber-700">
-                  In Review ({waitingTasks.length})
-                </span>
-              </div>
-              {waitingTasks.map((task) => (
-                <TaskBoardCard
-                  key={task.id}
-                  task={task}
-                  isBureauOrAdmin={isBureauOrAdmin}
-                  canEdit={canEditTask(permCtx, task)}
-                  canDelete={canDeleteTask(permCtx, task)}
-                  onEdit={() => openEditModal(task)}
-                  onDelete={() => {
-                    setDeletingTask(task);
-                    setDeleteReason('');
-                  }}
-                  onApprove={() => verifyTask(task.id, true)}
-                  onReject={() => setRejectModalTask(task)}
-                />
-              ))}
-            </div>
-
-            {/* Column 4: Completed */}
-            <div className="flex flex-col gap-2">
-              <div className="flex items-center justify-between pb-1.5 border-b border-slate-200">
-                <span className="text-xs font-bold uppercase tracking-wider text-slate-700">
-                  Completed ({completedTasks.length})
-                </span>
-              </div>
-              {completedTasks.map((task) => (
-                <TaskBoardCard
-                  key={task.id}
-                  task={task}
-                  isBureauOrAdmin={isBureauOrAdmin}
-                  canEdit={canEditTask(permCtx, task)}
-                  canDelete={canDeleteTask(permCtx, task)}
-                  onEdit={() => openEditModal(task)}
-                  onDelete={() => {
-                    setDeletingTask(task);
-                    setDeleteReason('');
-                  }}
-                />
-              ))}
-            </div>
+            ))}
           </div>
         )}
       </div>
 
-      {/* =========================================================================
-          REVISION / REJECTION FEEDBACK MODAL
-      ========================================================================= */}
+      {/* Revision Modal */}
       {rejectModalTask && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs">
-          <div className="bg-white rounded-xl p-5 max-w-sm w-full shadow-lg border border-slate-200 flex flex-col gap-3.5">
-            <h3 className="font-bold text-sm text-slate-900">Task Revision Request</h3>
-            <p className="text-xs text-slate-500">
-              Provide feedback for <strong className="text-slate-800">{rejectModalTask.title}</strong> so the assigned member can revise the work.
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/40 backdrop-blur-[2px] animate-backdrop">
+          <div className="bg-white rounded-t-3xl sm:rounded-2xl p-5 max-w-sm w-full shadow-2xl border border-slate-200 flex flex-col gap-3.5 animate-sheet-up sm:animate-modal-pop pb-safe">
+            <div className="flex items-center justify-between">
+              <h3 className="font-bold text-sm text-slate-900">Request changes</h3>
+              <button onClick={() => setRejectModalTask(null)} className="w-7 h-7 rounded-full hover:bg-slate-100 flex items-center justify-center text-slate-400">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <p className="text-xs text-slate-500 leading-relaxed">
+              Share what needs to be updated on <strong className="text-slate-800">{rejectModalTask.title}</strong>.
             </p>
             <textarea
               rows={3}
               required
               value={rejectionNote}
               onChange={(e) => setRejectionNote(e.target.value)}
-              placeholder="e.g. Please format the presentation slides using club template."
-              className="w-full px-3 py-2 text-xs rounded-lg border border-slate-200 focus:outline-none focus:border-emerald-600"
+              placeholder="e.g. Please format the slides with the chapter template."
+              className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-600/25 focus:border-emerald-600"
             />
-            <div className="flex justify-end gap-2">
+            <div className="flex justify-end gap-2 pt-1">
               <button
                 type="button"
                 onClick={() => setRejectModalTask(null)}
-                className="px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50"
+                className="px-3.5 py-2 text-xs font-medium rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50"
               >
                 Cancel
               </button>
@@ -512,38 +405,36 @@ export default function TasksPage() {
                   setRejectModalTask(null);
                   setRejectionNote('');
                 }}
-                className="px-3.5 py-1.5 text-xs font-semibold rounded-lg bg-rose-600 text-white hover:bg-rose-700"
+                className="px-4 py-2 text-xs font-semibold rounded-xl bg-rose-600 text-white hover:bg-rose-700"
               >
-                Send Revision
+                Send note
               </button>
             </div>
           </div>
         </div>
       )}
 
-      {/* =========================================================================
-          TASK CREATION MODAL (Strictly Bureau Officers & Admins only)
-      ========================================================================= */}
+      {/* Create Task Modal */}
       {showCreateModal && isBureauOrAdmin && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs">
-          <div className="bg-white rounded-xl p-5 max-w-md w-full shadow-lg border border-slate-200 flex flex-col gap-4">
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/40 backdrop-blur-[2px] animate-backdrop">
+          <div className="bg-white rounded-t-3xl sm:rounded-2xl p-5 max-w-md w-full shadow-2xl border border-slate-200 flex flex-col gap-4 animate-sheet-up sm:animate-modal-pop pb-safe">
             <div className="flex items-center justify-between">
-              <h3 className="font-bold text-sm text-slate-900">Create & Assign Chapter Task</h3>
-              <button onClick={() => setShowCreateModal(false)} className="text-slate-400 hover:text-slate-600 font-bold text-xs">
-                ✕
+              <h3 className="font-bold text-sm text-slate-900">Assign New Task</h3>
+              <button onClick={() => setShowCreateModal(false)} className="w-7 h-7 rounded-full hover:bg-slate-100 flex items-center justify-center text-slate-400">
+                <X className="w-4 h-4" />
               </button>
             </div>
 
-            <form onSubmit={handleCreateTask} className="flex flex-col gap-3">
+            <form onSubmit={handleCreateTask} className="flex flex-col gap-3.5">
               <div>
-                <label className="text-xs font-semibold text-slate-700">Task Title</label>
+                <label className="text-xs font-semibold text-slate-700">Title</label>
                 <input
                   type="text"
                   required
                   value={newTitle}
                   onChange={(e) => setNewTitle(e.target.value)}
-                  placeholder="e.g. Prepare Hackathon mentor briefing pack"
-                  className="w-full mt-1 px-3 py-2 text-xs rounded-lg border border-slate-200 focus:outline-none focus:border-emerald-600"
+                  placeholder="e.g. Prepare workshop mentor briefing"
+                  className="w-full mt-1 px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-600/25 focus:border-emerald-600"
                 />
               </div>
 
@@ -553,34 +444,34 @@ export default function TasksPage() {
                   rows={2}
                   value={newDesc}
                   onChange={(e) => setNewDesc(e.target.value)}
-                  placeholder="Task instructions and deliverables..."
-                  className="w-full mt-1 px-3 py-2 text-xs rounded-lg border border-slate-200 focus:outline-none focus:border-emerald-600"
+                  placeholder="Instructions and expected deliverables..."
+                  className="w-full mt-1 px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-600/25 focus:border-emerald-600"
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="text-xs font-semibold text-slate-700">Priority</label>
                   <select
                     value={newPriority}
                     onChange={(e) => setNewPriority(e.target.value as any)}
-                    className="w-full mt-1 px-2.5 py-2 text-xs rounded-lg border border-slate-200"
+                    className="w-full mt-1 px-3 py-2 text-xs rounded-xl border border-slate-200 bg-white"
                   >
                     <option value="low">Low (10 XP)</option>
                     <option value="medium">Medium (10 XP)</option>
                     <option value="high">High (20 XP)</option>
-                    <option value="urgent">Urgent 🔥 (20 XP)</option>
+                    <option value="urgent">Urgent (20 XP)</option>
                   </select>
                 </div>
 
                 <div>
-                  <label className="text-xs font-bold text-slate-700">Assign Member</label>
+                  <label className="text-xs font-semibold text-slate-700">Assignee</label>
                   <select
                     value={newAssigneeId}
                     onChange={(e) => setNewAssigneeId(e.target.value)}
-                    className="w-full mt-1 px-2.5 py-2 text-xs rounded-xl border border-slate-200"
+                    className="w-full mt-1 px-3 py-2 text-xs rounded-xl border border-slate-200 bg-white"
                   >
-                    <option value="">Select member...</option>
+                    <option value="">Assign to yourself...</option>
                     {members.map((m) => (
                       <option key={m.id} value={m.id}>
                         {m.full_name} ({m.student_id})
@@ -590,32 +481,29 @@ export default function TasksPage() {
                 </div>
               </div>
 
-              <div className="flex items-center gap-2 mt-1">
+              <label className="flex items-center gap-2 text-xs text-slate-700 font-medium cursor-pointer select-none">
                 <input
                   type="checkbox"
-                  id="req_verify"
                   checked={newReqVerification}
                   onChange={(e) => setNewReqVerification(e.target.checked)}
-                  className="rounded text-emerald-700"
+                  className="rounded text-[#0b6b4d]"
                 />
-                <label htmlFor="req_verify" className="text-xs text-slate-700 font-medium cursor-pointer">
-                  Require verification before awarding XP
-                </label>
-              </div>
+                <span>Require bureau review before awarding XP</span>
+              </label>
 
-              <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+              <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
                 <button
                   type="button"
                   onClick={() => setShowCreateModal(false)}
-                  className="px-3.5 py-2 text-xs font-bold rounded-xl border border-slate-200"
+                  className="px-3.5 py-2 text-xs font-medium rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 text-xs font-bold rounded-xl bg-emerald-700 text-white hover:bg-emerald-800"
+                  className="px-4 py-2 text-xs font-semibold rounded-xl bg-[#0b6b4d] text-white hover:bg-[#08543c]"
                 >
-                  Create & Assign Task
+                  Create task
                 </button>
               </div>
             </form>
@@ -623,104 +511,102 @@ export default function TasksPage() {
         </div>
       )}
 
-      {/* =========================================================================
-          EDIT TASK MODAL (Authorized roles only)
-      ========================================================================= */}
+      {/* Edit Task Modal */}
       {editingTask && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs">
-          <div className="bg-white rounded-3xl p-6 max-w-md w-full shadow-2xl border border-slate-200 flex flex-col gap-4 animate-in fade-in zoom-in-95 max-h-[90vh] overflow-y-auto">
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/40 backdrop-blur-[2px] animate-backdrop">
+          <div className="bg-white rounded-t-3xl sm:rounded-2xl p-5 sm:p-6 max-w-md w-full shadow-2xl border border-slate-200 flex flex-col gap-4 animate-sheet-up sm:animate-modal-pop max-h-[90vh] overflow-y-auto pb-safe">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-800 flex items-center justify-center">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-xl bg-emerald-50 text-[#0b6b4d] flex items-center justify-center">
                   <Pencil className="w-4 h-4" />
                 </div>
                 <div>
-                  <h3 className="font-extrabold text-sm text-slate-900">Edit Task</h3>
-                  <p className="text-[11px] text-slate-500">Tracked modification with audit logging</p>
+                  <h3 className="font-bold text-sm text-slate-900">Edit Task</h3>
+                  <p className="text-[11px] text-slate-500">Changes are saved to the activity log</p>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => setEditingTask(null)}
-                className="text-slate-400 hover:text-slate-600 font-bold text-sm p-1 rounded-lg"
+                className="w-7 h-7 rounded-full hover:bg-slate-100 flex items-center justify-center text-slate-400"
               >
-                ✕
+                <X className="w-4 h-4" />
               </button>
             </div>
 
             <form onSubmit={handleSaveEdit} className="flex flex-col gap-3.5">
               <div>
-                <label className="text-xs font-bold text-slate-700">Task Title *</label>
+                <label className="text-xs font-semibold text-slate-700">Title *</label>
                 <input
                   type="text"
                   required
                   value={editTitle}
                   onChange={(e) => setEditTitle(e.target.value)}
-                  className="w-full mt-1 px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-600 font-medium"
+                  className="w-full mt-1 px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-600"
                 />
               </div>
 
               <div>
-                <label className="text-xs font-bold text-slate-700">Description</label>
+                <label className="text-xs font-semibold text-slate-700">Description</label>
                 <textarea
                   rows={2}
                   value={editDesc}
                   onChange={(e) => setEditDesc(e.target.value)}
-                  className="w-full mt-1 px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-600 font-medium"
+                  className="w-full mt-1 px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-600"
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="text-xs font-bold text-slate-700">Priority</label>
+                  <label className="text-xs font-semibold text-slate-700">Priority</label>
                   <select
                     value={editPriority}
                     onChange={(e) => setEditPriority(e.target.value as any)}
-                    className="w-full mt-1 px-3 py-2 text-xs rounded-xl border border-slate-200 font-medium bg-white"
+                    className="w-full mt-1 px-3 py-2 text-xs rounded-xl border border-slate-200 bg-white"
                   >
-                    <option value="low">Low Priority</option>
-                    <option value="medium">Medium Priority</option>
-                    <option value="high">High Priority</option>
-                    <option value="urgent">Urgent Priority</option>
+                    <option value="low">Low</option>
+                    <option value="medium">Medium</option>
+                    <option value="high">High</option>
+                    <option value="urgent">Urgent</option>
                   </select>
                 </div>
                 <div>
-                  <label className="text-xs font-bold text-slate-700">Status</label>
+                  <label className="text-xs font-semibold text-slate-700">Status</label>
                   <select
                     value={editStatus}
                     onChange={(e) => setEditStatus(e.target.value as any)}
-                    className="w-full mt-1 px-3 py-2 text-xs rounded-xl border border-slate-200 font-medium bg-white"
+                    className="w-full mt-1 px-3 py-2 text-xs rounded-xl border border-slate-200 bg-white"
                   >
-                    <option value="todo">To Do</option>
-                    <option value="in_progress">In Progress</option>
-                    <option value="waiting_verification">Waiting Verification</option>
+                    <option value="todo">To do</option>
+                    <option value="in_progress">In progress</option>
+                    <option value="waiting_verification">In review</option>
                     <option value="done">Completed</option>
                   </select>
                 </div>
               </div>
 
               <div>
-                <label className="text-xs font-bold text-slate-700">Due Date</label>
+                <label className="text-xs font-semibold text-slate-700">Due date</label>
                 <input
                   type="date"
                   value={editDueAt}
                   onChange={(e) => setEditDueAt(e.target.value)}
-                  className="w-full mt-1 px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-600 font-medium"
+                  className="w-full mt-1 px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-600"
                 />
               </div>
 
               <div className="pt-2 border-t border-slate-100">
-                <label className="text-xs font-bold text-slate-800 flex items-center justify-between">
-                  <span>Reason for Changes *</span>
-                  <span className="text-[10px] text-amber-800 font-semibold bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200">Required Audit Log</span>
+                <label className="text-xs font-semibold text-slate-800 flex items-center justify-between">
+                  <span>Reason for edit *</span>
+                  <span className="text-[10px] text-amber-800 font-medium bg-amber-50 px-1.5 py-0.5 rounded">Audit note</span>
                 </label>
                 <textarea
                   rows={2}
                   required
                   value={editReason}
                   onChange={(e) => setEditReason(e.target.value)}
-                  placeholder="e.g. Scope adjusted / Deliverable prioritized for next sprint."
-                  className="w-full mt-1 px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-600 font-medium"
+                  placeholder="e.g. Updated deadline after bureau meeting"
+                  className="w-full mt-1 px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-600"
                 />
               </div>
 
@@ -728,16 +614,16 @@ export default function TasksPage() {
                 <button
                   type="button"
                   onClick={() => setEditingTask(null)}
-                  className="px-4 py-2 text-xs font-bold rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 transition-colors"
+                  className="px-4 py-2 text-xs font-medium rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={isSavingEdit || !editReason.trim()}
-                  className="px-4 py-2 text-xs font-bold rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white transition-all shadow-xs disabled:opacity-50 flex items-center gap-1.5"
+                  className="px-4 py-2 text-xs font-semibold rounded-xl bg-[#0b6b4d] hover:bg-[#08543c] text-white disabled:opacity-50"
                 >
-                  {isSavingEdit ? 'Saving...' : 'Save & Log Changes'}
+                  {isSavingEdit ? 'Saving...' : 'Save changes'}
                 </button>
               </div>
             </form>
@@ -745,44 +631,36 @@ export default function TasksPage() {
         </div>
       )}
 
-      {/* =========================================================================
-          DELETE TASK MODAL (Soft-delete to Recycle Bin)
-      ========================================================================= */}
+      {/* Delete Task Modal */}
       {deletingTask && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs">
-          <div className="bg-white rounded-3xl p-6 max-w-md w-full shadow-2xl border border-slate-200 flex flex-col gap-4 animate-in fade-in zoom-in-95">
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/40 backdrop-blur-[2px] animate-backdrop">
+          <div className="bg-white rounded-t-3xl sm:rounded-2xl p-5 sm:p-6 max-w-md w-full shadow-2xl border border-slate-200 flex flex-col gap-4 animate-sheet-up sm:animate-modal-pop pb-safe">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-2xl bg-rose-50 text-rose-700 flex items-center justify-center shrink-0 border border-rose-100">
-                <Trash2 className="w-5 h-5 text-rose-600" />
+              <div className="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0 border border-rose-100">
+                <Trash2 className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="font-extrabold text-sm text-slate-900">Move Task to Recycle Bin</h3>
-                <p className="text-[11px] text-slate-500">Non-destructive soft-delete with full recovery</p>
+                <h3 className="font-bold text-sm text-slate-900">Move task to Recycle Bin</h3>
+                <p className="text-[11px] text-slate-500">Can be restored anytime by an administrator</p>
               </div>
             </div>
 
-            <div className="p-3.5 rounded-2xl bg-rose-50/70 border border-rose-200/80 text-rose-950 text-xs flex flex-col gap-1.5">
-              <div className="flex items-center gap-1.5 font-bold text-rose-900">
-                <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
-                <span>Contributions & XP Preserved</span>
-              </div>
-              <p className="text-[11px] leading-relaxed text-rose-900/80">
-                Task <strong>{deletingTask.title}</strong> will be moved to the Recycle Bin. Member submissions, XP awards, and activity logs are safely preserved and can be restored at any time by an administrator.
+            <div className="p-3.5 rounded-xl bg-rose-50/70 border border-rose-200/80 text-rose-950 text-xs flex items-start gap-2">
+              <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+              <p className="text-[11.5px] leading-relaxed text-rose-900">
+                <strong>{deletingTask.title}</strong> will be archived in the Recycle Bin. Awarded XP and history remain intact.
               </p>
             </div>
 
             <div>
-              <label className="text-xs font-bold text-slate-800 flex items-center justify-between">
-                <span>Reason for Deletion *</span>
-                <span className="text-[10px] text-rose-700 font-semibold bg-rose-50 px-1.5 py-0.5 rounded border border-rose-200">Required</span>
-              </label>
+              <label className="text-xs font-semibold text-slate-800">Reason *</label>
               <textarea
                 rows={2}
                 required
                 value={deleteReason}
                 onChange={(e) => setDeleteReason(e.target.value)}
-                placeholder="e.g. Task redundant / Replaced by combined deliverable."
-                className="w-full mt-1.5 px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-rose-500 font-medium"
+                placeholder="e.g. Merged into another task"
+                className="w-full mt-1.5 px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-rose-500"
               />
             </div>
 
@@ -790,7 +668,7 @@ export default function TasksPage() {
               <button
                 type="button"
                 onClick={() => setDeletingTask(null)}
-                className="px-4 py-2 text-xs font-bold rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 transition-colors"
+                className="px-4 py-2 text-xs font-medium rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50"
               >
                 Cancel
               </button>
@@ -798,9 +676,9 @@ export default function TasksPage() {
                 type="button"
                 onClick={handleConfirmDelete}
                 disabled={isDeletingTask || !deleteReason.trim()}
-                className="px-4 py-2 text-xs font-bold rounded-xl bg-rose-600 hover:bg-rose-700 text-white transition-all shadow-xs disabled:opacity-50 flex items-center gap-1.5"
+                className="px-4 py-2 text-xs font-semibold rounded-xl bg-rose-600 hover:bg-rose-700 text-white disabled:opacity-50"
               >
-                {isDeletingTask ? 'Deleting...' : 'Move to Recycle Bin'}
+                {isDeletingTask ? 'Moving...' : 'Move to Recycle Bin'}
               </button>
             </div>
           </div>
@@ -810,14 +688,9 @@ export default function TasksPage() {
   );
 }
 
-// ==============================================================================
-// Task List Item Component
-// ==============================================================================
-
 function TaskListItem({
   task,
   isBureauOrAdmin,
-  currentUserId,
   canEdit,
   canDelete,
   onEdit,
@@ -841,7 +714,7 @@ function TaskListItem({
   const isWaiting = task.status === 'waiting_verification';
 
   return (
-    <div className="bg-white p-3.5 rounded-xl border border-slate-200 flex items-start justify-between gap-3 shadow-xs hover:border-slate-300 transition-colors">
+    <div className="surface-interactive p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
       <div className="flex items-start gap-3 min-w-0">
         <button
           onClick={() => {
@@ -850,10 +723,10 @@ function TaskListItem({
           disabled={isWaiting || isDone}
           className={`mt-0.5 w-5 h-5 rounded-md border flex items-center justify-center transition-all shrink-0 ${
             isDone
-              ? 'bg-emerald-700 border-emerald-700 text-white'
+              ? 'bg-[#0b6b4d] border-[#0b6b4d] text-white animate-check-pop'
               : isWaiting
               ? 'bg-amber-50 border-amber-300 text-amber-700'
-              : 'border-slate-300 hover:border-emerald-600 bg-white text-slate-400'
+              : 'border-slate-300 hover:border-[#0b6b4d] bg-white text-transparent hover:text-emerald-600/50'
           }`}
         >
           {isDone ? (
@@ -861,65 +734,65 @@ function TaskListItem({
           ) : isWaiting ? (
             <Clock className="w-3 h-3 text-amber-600" />
           ) : (
-            <span className="text-[9px] font-bold">✓</span>
+            <span className="text-[10px] font-bold">✓</span>
           )}
         </button>
 
-        <div className="flex flex-col min-w-0">
+        <div className="flex flex-col min-w-0 flex-1">
           <span
-            className={`text-xs font-semibold text-slate-900 leading-snug ${
-              isDone ? 'line-through text-slate-400' : ''
+            className={`text-xs sm:text-sm font-semibold leading-snug ${
+              isDone ? 'line-through text-slate-400' : 'text-slate-900'
             }`}
           >
             {task.title}
           </span>
 
           {task.description && (
-            <p className="text-[11px] text-slate-500 mt-0.5 line-clamp-1">{task.description}</p>
+            <p className="text-xs text-slate-500 mt-0.5 line-clamp-2 sm:line-clamp-1">{task.description}</p>
           )}
 
           {task.rejection_reason && (
-            <div className="mt-1.5 p-2 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 text-[10px] font-medium">
-              <span className="font-semibold">Revision requested:</span> {task.rejection_reason}
+            <div className="mt-2 p-2 rounded-lg bg-rose-50 border border-rose-200/70 text-rose-800 text-[11px]">
+              <span className="font-semibold">Changes requested:</span> {task.rejection_reason}
             </div>
           )}
 
-          <div className="flex items-center gap-1.5 mt-2 flex-wrap">
+          <div className="flex items-center gap-2 mt-2 flex-wrap">
             <span
-              className={`px-1.5 py-0.5 rounded-md text-[10px] font-medium ${
+              className={`px-2 py-0.5 rounded-md text-[10px] font-semibold capitalize ${
                 task.priority === 'urgent'
-                  ? 'bg-rose-50 text-rose-700 border border-rose-200'
+                  ? 'bg-rose-50 text-rose-700 border border-rose-200/60'
                   : task.priority === 'high'
-                  ? 'bg-amber-50 text-amber-800 border border-amber-200'
-                  : 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                  ? 'bg-amber-50 text-amber-800 border border-amber-200/60'
+                  : 'bg-slate-100 text-slate-600'
               }`}
             >
               {task.priority}
             </span>
 
             {task.due_at && (
-              <span className="font-mono text-[10px] text-slate-500 font-medium flex items-center gap-1">
+              <span className="tabular-nums text-[11px] text-slate-500 inline-flex items-center gap-1">
                 <Clock className="w-3 h-3 text-slate-400" />
                 {new Date(task.due_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
               </span>
             )}
 
             {task.xp_awarded && (
-              <span className="px-1.5 py-0.5 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-800 text-[10px] font-medium">
-                +XP Awarded
+              <span className="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-800 text-[10px] font-semibold">
+                +XP credited
               </span>
             )}
           </div>
         </div>
       </div>
 
-      {/* Action Area */}
-      <div className="shrink-0 flex items-center gap-1.5">
+      {/* Responsive Action Bar */}
+      <div className="shrink-0 flex items-center justify-end gap-1.5 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100">
         {canEdit && onEdit && (
           <button
             onClick={onEdit}
-            className="p-1 rounded-lg border border-slate-200 hover:border-emerald-500 bg-white text-slate-600 hover:text-emerald-800 transition-colors shadow-2xs"
-            title="Edit Task"
+            className="p-1.5 rounded-lg border border-slate-200 hover:border-slate-300 bg-white text-slate-500 hover:text-slate-900 transition-colors"
+            title="Edit task"
           >
             <Pencil className="w-3.5 h-3.5" />
           </button>
@@ -927,54 +800,50 @@ function TaskListItem({
         {canDelete && onDelete && (
           <button
             onClick={onDelete}
-            className="p-1 rounded-lg border border-rose-200 hover:bg-rose-100 bg-rose-50 text-rose-700 transition-colors shadow-2xs"
-            title="Move to Recycle Bin"
+            className="p-1.5 rounded-lg border border-slate-200 hover:border-rose-200 hover:bg-rose-50 bg-white text-slate-500 hover:text-rose-600 transition-colors"
+            title="Delete task"
           >
             <Trash2 className="w-3.5 h-3.5" />
           </button>
         )}
         {isWaiting ? (
           isBureauOrAdmin ? (
-            <div className="flex items-center gap-1">
+            <div className="flex items-center gap-1.5">
               <button
                 onClick={onReject}
-                className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-semibold"
+                className="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-medium"
               >
                 Revise
               </button>
               <button
                 onClick={onApprove}
-                className="px-3 py-1 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-[11px] font-semibold flex items-center gap-1 shadow-xs"
+                className="px-3 py-1.5 rounded-lg bg-[#0b6b4d] hover:bg-[#08543c] text-white text-xs font-semibold flex items-center gap-1"
               >
-                <CheckCircle2 className="w-3 h-3" />
+                <CheckCircle2 className="w-3.5 h-3.5" />
                 <span>Approve</span>
               </button>
             </div>
           ) : (
-            <span className="px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-medium">
-              In Review
+            <span className="px-2.5 py-1 rounded-lg bg-amber-50 text-amber-800 border border-amber-200/70 text-[11px] font-medium">
+              In review
             </span>
           )
         ) : isDone ? (
-          <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 text-[10px] font-medium">
+          <span className="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600 text-[11px] font-medium">
             Done
           </span>
         ) : (
           <button
             onClick={onSubmit}
-            className="px-3 py-1 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-[11px] font-semibold transition-colors shadow-xs"
+            className="px-3 py-1.5 rounded-lg bg-[#0b6b4d] hover:bg-[#08543c] text-white text-xs font-semibold transition-colors"
           >
-            Mark as Done
+            Mark done
           </button>
         )}
       </div>
     </div>
   );
 }
-
-// ==============================================================================
-// Task Board Card Component (Kanban)
-// ==============================================================================
 
 function TaskBoardCard({
   task,
@@ -1001,74 +870,63 @@ function TaskBoardCard({
   const isWaiting = task.status === 'waiting_verification';
 
   return (
-    <div className="p-3 bg-white rounded-lg border border-slate-200 shadow-xs flex flex-col justify-between gap-2 hover:border-slate-300 transition-colors">
+    <div className="p-3.5 bg-white rounded-xl border border-slate-200/90 shadow-2xs flex flex-col justify-between gap-2.5 card-hover">
       <div>
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-1">
           <span
-            className={`px-1.5 py-0.2 rounded-md text-[9px] font-medium ${
+            className={`px-2 py-0.5 rounded-md text-[10px] font-semibold capitalize ${
               task.priority === 'urgent'
-                ? 'bg-rose-50 text-rose-700 border border-rose-200'
+                ? 'bg-rose-50 text-rose-700'
                 : task.priority === 'high'
-                ? 'bg-amber-50 text-amber-800 border border-amber-200'
-                : 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                ? 'bg-amber-50 text-amber-800'
+                : 'bg-slate-100 text-slate-600'
             }`}
           >
             {task.priority}
           </span>
           <div className="flex items-center gap-1">
             {canEdit && onEdit && (
-              <button
-                onClick={onEdit}
-                className="p-0.5 text-slate-400 hover:text-emerald-700"
-                title="Edit Task"
-              >
+              <button onClick={onEdit} className="p-1 text-slate-400 hover:text-slate-700" title="Edit">
                 <Pencil className="w-3 h-3" />
               </button>
             )}
             {canDelete && onDelete && (
-              <button
-                onClick={onDelete}
-                className="p-0.5 text-slate-400 hover:text-rose-600"
-                title="Move to Recycle Bin"
-              >
+              <button onClick={onDelete} className="p-1 text-slate-400 hover:text-rose-600" title="Delete">
                 <Trash2 className="w-3 h-3" />
               </button>
-            )}
-            {task.due_at && (
-              <span className="text-[9px] font-mono text-slate-400 ml-1">
-                {new Date(task.due_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
-              </span>
             )}
           </div>
         </div>
 
-        <h4 className={`font-semibold text-xs text-slate-900 mt-1.5 ${isDone ? 'line-through text-slate-400' : ''}`}>
+        <h4 className={`font-semibold text-xs text-slate-900 mt-2 leading-snug ${isDone ? 'line-through text-slate-400' : ''}`}>
           {task.title}
         </h4>
         {task.description && (
-          <p className="text-[10px] text-slate-500 mt-0.5 line-clamp-2">{task.description}</p>
+          <p className="text-[11px] text-slate-500 mt-1 line-clamp-2 leading-relaxed">{task.description}</p>
         )}
       </div>
 
-      <div className="pt-2 border-t border-slate-100 flex items-center justify-between">
-        <span className="text-[9px] font-medium text-slate-400 uppercase">
-          {task.status.replace('_', ' ')}
+      <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-[11px]">
+        <span className="text-slate-400 tabular-nums">
+          {task.due_at
+            ? new Date(task.due_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+            : task.status.replace('_', ' ')}
         </span>
 
         {isWaiting && isBureauOrAdmin && onApprove ? (
-          <div className="flex gap-1">
+          <div className="flex gap-2">
             {onReject && (
-              <button onClick={onReject} className="text-[9px] font-semibold text-slate-500 hover:text-slate-700">
+              <button onClick={onReject} className="font-medium text-slate-500 hover:text-slate-800">
                 Revise
               </button>
             )}
-            <button onClick={onApprove} className="text-[9px] font-semibold text-emerald-700 hover:underline">
+            <button onClick={onApprove} className="font-semibold text-[#0b6b4d] hover:underline">
               Approve
             </button>
           </div>
         ) : !isDone && !isWaiting && onSubmit ? (
-          <button onClick={onSubmit} className="text-[10px] font-semibold text-emerald-700 hover:underline">
-            Submit Done
+          <button onClick={onSubmit} className="font-semibold text-[#0b6b4d] hover:underline">
+            Mark done
           </button>
         ) : null}
       </div>

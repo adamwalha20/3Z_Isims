@@ -10,23 +10,15 @@ import { getRankLevel, RANK_LEVELS, Task } from '@/types/database.types';
 import {
   CheckCircle,
   Clock,
-  AlertTriangle,
-  Calendar,
   ArrowRight,
   Plus,
   Pin,
   QrCode,
-  Flame,
   Award,
-  Sparkles,
   Trophy,
   CheckCircle2,
-  XCircle,
-  ChevronRight,
-  Shield,
-  Layers,
-  Users,
-  Megaphone,
+  MapPin,
+  X,
 } from 'lucide-react';
 import MemberQRCard from '@/components/attendance/MemberQRCard';
 import {
@@ -46,15 +38,13 @@ import {
 } from '@/components/dashboard/BureauWorkspaces';
 
 export default function DashboardPage() {
-  const { t, isRtl } = useTranslation();
+  const { t } = useTranslation();
   const {
     user,
     activeRole,
-    isAdmin,
     activeBureauPosition,
     userBureauPositions,
     tasks,
-    projects,
     events,
     announcements,
     memberXpList,
@@ -64,10 +54,11 @@ export default function DashboardPage() {
     addTask,
   } = useAuth();
 
-  const [countdown, setCountdown] = useState(30);
   const [showQRModal, setShowQRModal] = useState(false);
   const [showNewTaskModal, setShowNewTaskModal] = useState(false);
   const [taskFilter, setTaskFilter] = useState<'all' | 'todo' | 'in_progress' | 'waiting_verification' | 'done'>('all');
+  const [greetingText, setGreetingText] = useState('');
+  const [todayLabel, setTodayLabel] = useState('');
 
   // Task creation form state
   const [newTaskTitle, setNewTaskTitle] = useState('');
@@ -80,10 +71,19 @@ export default function DashboardPage() {
   const [reviewReason, setReviewReason] = useState('');
 
   useEffect(() => {
-    const timer = setInterval(() => {
-      setCountdown((prev) => (prev <= 1 ? 30 : prev - 1));
-    }, 1000);
-    return () => clearInterval(timer);
+    const now = new Date();
+    const hour = now.getHours();
+    if (hour < 12) setGreetingText('Good morning');
+    else if (hour < 18) setGreetingText('Good afternoon');
+    else setGreetingText('Good evening');
+
+    setTodayLabel(
+      now.toLocaleDateString('en-US', {
+        weekday: 'long',
+        month: 'short',
+        day: 'numeric',
+      })
+    );
   }, []);
 
   // Compute User XP & Rank
@@ -121,20 +121,20 @@ export default function DashboardPage() {
     : 100;
 
   // Filter tasks for member vs bureau
-  const isAssignee = (t: Task) =>
-    t.assignees?.some((a) => a.id === user?.id || a.id === currentUserId) ||
-    t.creator_id === user?.id ||
-    t.creator_id === currentUserId;
+  const isAssignee = (tk: Task) =>
+    tk.assignees?.some((a) => a.id === user?.id || a.id === currentUserId) ||
+    tk.creator_id === user?.id ||
+    tk.creator_id === currentUserId;
 
-  const memberTasks = tasks.filter((t) => {
-    const matchesUser = activeRole === 'admin' ? true : isAssignee(t);
+  const memberTasks = tasks.filter((tk) => {
+    const matchesUser = activeRole === 'admin' ? true : isAssignee(tk);
     if (!matchesUser) return false;
     if (taskFilter === 'all') return true;
-    return t.status === taskFilter;
+    return tk.status === taskFilter;
   });
 
   // Pending verifications across club or for creator
-  const pendingVerifications = tasks.filter((t) => t.status === 'waiting_verification');
+  const pendingVerifications = tasks.filter((tk) => tk.status === 'waiting_verification');
 
   const nextEvent = events[0];
   const pinnedAnnouncement = announcements.find((a) => a.is_pinned) || announcements[0];
@@ -157,9 +157,8 @@ export default function DashboardPage() {
   };
 
   // Determine which bureau cockpit to display
-  const currentBureauPos = activeBureauPosition !== 'all'
-    ? activeBureauPosition
-    : (userBureauPositions[0] || 'vice_president');
+  const currentBureauPos =
+    activeBureauPosition !== 'all' ? activeBureauPosition : userBureauPositions[0] || 'vice_president';
 
   const renderBureauCockpit = (pos: string) => {
     switch (pos) {
@@ -191,54 +190,62 @@ export default function DashboardPage() {
     }
   };
 
+  const firstName = user?.full_name?.split(' ')[0] || 'there';
+
   return (
     <AppShell>
-      <div className="pt-4 flex flex-col gap-4 max-w-4xl mx-auto w-full pb-20">
+      <div className="pt-4 sm:pt-6 flex flex-col gap-4 sm:gap-5 max-w-4xl mx-auto w-full stagger-children">
         {/* =========================================================================
-            1. MEMBER WORKSPACE HEADER & CREDENTIAL PROFILE
+            1. PERSONAL GREETING & QUICK CREDENTIALS
         ========================================================================= */}
-        <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
+        <section className="surface-card p-4 sm:p-5">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-center gap-3.5 min-w-0">
-              <div className="w-12 h-12 rounded-full border border-slate-200 overflow-hidden bg-slate-100 shrink-0">
-                <img
-                  alt={user?.full_name || 'Member'}
-                  className="w-full h-full object-cover"
-                  src={getSafeAvatar(user?.avatar_path)}
-                />
-              </div>
+              <Link href="/profile" className="relative shrink-0 group">
+                <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl border border-slate-200 overflow-hidden bg-slate-100 transition-transform duration-200 group-hover:scale-[1.03]">
+                  <img
+                    alt={user?.full_name || 'Member'}
+                    className="w-full h-full object-cover"
+                    src={getSafeAvatar(user?.avatar_path)}
+                  />
+                </div>
+                <span className="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-emerald-500 ring-2 ring-white" />
+              </Link>
 
-              <div className="min-w-0">
+              <div className="min-w-0 flex-1">
+                {todayLabel && (
+                  <div className="text-[11px] font-medium text-slate-400 mb-0.5">{todayLabel}</div>
+                )}
                 <div className="flex items-center gap-2 flex-wrap">
-                  <h1 className="font-semibold text-base sm:text-lg text-slate-900 tracking-tight truncate">
-                    {t('dashboard.welcome', { name: user?.full_name?.split(' ')[0] || 'Member' })}
+                  <h1 className="font-bold text-base sm:text-xl text-slate-900 tracking-[-0.02em] truncate">
+                    {greetingText ? `${greetingText}, ${firstName}` : t('dashboard.welcome', { name: firstName })}
                   </h1>
-                  <span className="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200/70 text-xs font-medium capitalize">
-                    {activeRole === 'bureau' ? (currentBureauPos.replace(/_/g, ' ')) : activeRole}
+                  <span className="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200/70 text-[11px] font-semibold capitalize">
+                    {activeRole === 'bureau' ? currentBureauPos.replace(/_/g, ' ') : activeRole}
                   </span>
                 </div>
 
-                <div className="flex items-center gap-2 text-xs text-slate-500 font-mono mt-0.5">
-                  <span>{user?.student_id || 'ISIMS-STUDENT'}</span>
-                  <span>•</span>
-                  <span className="text-slate-600 font-sans font-medium">
+                <div className="flex items-center gap-1.5 text-xs text-slate-500 mt-1 flex-wrap">
+                  <span className="font-mono text-[11px] text-slate-600">{user?.student_id || 'ISIMS Student'}</span>
+                  <span className="text-slate-300">·</span>
+                  <span className="truncate max-w-[220px] sm:max-w-none">
                     {user?.study_field || 'Computer Science & Multimedia'}
                   </span>
                 </div>
               </div>
             </div>
 
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="grid grid-cols-2 sm:flex items-center gap-2 shrink-0">
               <button
                 onClick={() => setShowQRModal(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-medium border border-slate-200 transition-colors shadow-xs"
+                className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#0b6b4d] hover:bg-[#08543c] text-white text-xs font-semibold transition-colors shadow-2xs"
               >
-                <QrCode className="w-3.5 h-3.5 text-emerald-700" />
+                <QrCode className="w-3.5 h-3.5" />
                 <span>{t('attendance.myQrTab')}</span>
               </button>
               <Link
                 href="/ranking"
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-50/70 hover:bg-emerald-50 text-emerald-900 text-xs font-medium border border-emerald-200/70 transition-colors shadow-xs"
+                className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-50 hover:bg-slate-100 text-slate-800 text-xs font-semibold border border-slate-200/90 transition-colors tabular-nums"
               >
                 <Trophy className="w-3.5 h-3.5 text-amber-600" />
                 <span>Rank #{myLeaderboardRank}</span>
@@ -248,115 +255,116 @@ export default function DashboardPage() {
         </section>
 
         {/* =========================================================================
-            2. MY XP & RANK LEVEL PROGRESSION
+            2. CONTRIBUTION & XP PROGRESS
         ========================================================================= */}
-        <section className="bg-white rounded-xl p-5 border border-slate-200 shadow-xs flex flex-col gap-3">
-          <div className="flex items-center justify-between flex-wrap gap-2">
+        <section className="surface-card p-4 sm:p-5 flex flex-col gap-3">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
             <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-lg bg-slate-50 border border-slate-200 text-slate-700 flex items-center justify-center font-bold">
-                <Award className="w-4 h-4 text-emerald-700" />
+              <div className="w-9 h-9 rounded-xl bg-emerald-50 border border-emerald-200/70 text-[#0b6b4d] flex items-center justify-center shrink-0">
+                <Award className="w-4 h-4" />
               </div>
               <div>
-                <div className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider">{t('ranking.tier')}</div>
+                <div className="text-[11px] font-medium text-slate-500">{t('ranking.tier')}</div>
                 <div className="flex items-center gap-2">
-                  <span className="font-semibold text-sm text-slate-900">{myRankLevel.name}</span>
-                  <span className="px-2 py-0.2 rounded-md text-[10px] font-medium bg-emerald-50 text-emerald-800 border border-emerald-200/60">
-                    {myXpData.total_xp} {t('ranking.totalPoints')}
+                  <span className="font-bold text-sm text-slate-900">{myRankLevel.name}</span>
+                  <span className="px-2 py-0.2 rounded-md text-[11px] font-semibold bg-slate-100 text-slate-700 tabular-nums">
+                    {myXpData.total_xp} XP
                   </span>
                 </div>
               </div>
             </div>
 
-            <div className="text-right">
-              <span className="text-xs text-slate-500 font-medium">
-                {nextLevel ? `${nextLevel.minXp - myXpData.total_xp} XP to ${nextLevel.name}` : 'Max Rank Achieved'}
-              </span>
-              <div className="text-xs font-medium text-emerald-800">
-                {t('ranking.rank')} #{myLeaderboardRank} in ISIMS
+            <div className="text-left sm:text-right">
+              <div className="text-xs text-slate-600 font-medium tabular-nums">
+                {nextLevel ? `${nextLevel.minXp - myXpData.total_xp} XP until ${nextLevel.name}` : 'Top tier reached'}
+              </div>
+              <div className="text-[11px] text-slate-400 tabular-nums">
+                #{myLeaderboardRank} on chapter leaderboard
               </div>
             </div>
           </div>
 
-          {/* Rank Progress Bar */}
-          <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden mt-0.5">
+          {/* Smooth Progress Bar */}
+          <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
             <div
-              className="bg-emerald-700 h-full rounded-full transition-all duration-300"
-              style={{ width: `${progressPercent}%` }}
-            ></div>
+              className="bg-[#0b6b4d] h-full rounded-full transition-all duration-700 ease-out"
+              style={{ width: `${Math.max(progressPercent, myXpData.total_xp > 0 ? 6 : 0)}%` }}
+            />
           </div>
 
-          {/* Achievement Badges Unlocked */}
           <div className="flex items-center justify-between pt-2 border-t border-slate-100 text-xs flex-wrap gap-2">
             <div className="flex items-center gap-1.5 flex-wrap">
-              <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider">{t('ranking.achievements')}:</span>
+              <span className="text-[11px] font-medium text-slate-500">Milestones:</span>
               {myAchievements.length > 0 ? (
                 myAchievements.map((ach) => (
                   <span
                     key={ach.id || `${ach.user_id || 'usr'}-${ach.achievement_key}`}
-                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-50 text-slate-700 text-[10px] font-medium border border-slate-200"
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-50/70 text-amber-900 text-[11px] font-medium border border-amber-200/70"
                   >
-                    <Sparkles className="w-3 h-3 text-amber-500" />
-                    <span>{ach.metadata?.title || ach.achievement_key.replace('_', ' ')}</span>
+                    <span>{ach.metadata?.title || ach.achievement_key.replace(/_/g, ' ')}</span>
                   </span>
                 ))
               ) : (
-                <span className="text-slate-400 text-[11px] italic">{t('ranking.howToEarn')}</span>
+                <span className="text-slate-400 text-[11px]">Complete assigned tasks & attend sessions to unlock</span>
               )}
             </div>
-            <Link href="/ranking" className="text-emerald-700 font-medium hover:text-emerald-900 flex items-center gap-1">
+            <Link
+              href="/ranking"
+              className="text-[#0b6b4d] font-semibold hover:text-[#08543c] inline-flex items-center gap-1 group"
+            >
               <span>{t('ranking.leaderboard')}</span>
-              <ArrowRight className="w-3.5 h-3.5 rtl:rotate-180" />
+              <ArrowRight className="w-3.5 h-3.5 transition-transform duration-150 group-hover:translate-x-0.5 rtl:rotate-180" />
             </Link>
           </div>
         </section>
 
         {/* =========================================================================
-            3. PENDING VERIFICATIONS ACTION PANEL (Bureau Officers & Admins Only)
+            3. PENDING TASK REVIEWS (Bureau & Admins Only)
         ========================================================================= */}
         {(activeRole === 'bureau' || activeRole === 'admin') && pendingVerifications.length > 0 && (
-          <section className="bg-amber-50/50 rounded-xl p-4 border border-amber-200/80 shadow-xs flex flex-col gap-3">
-            <div className="flex items-center justify-between">
+          <section className="rounded-2xl p-4 bg-amber-50/60 border border-amber-200/80 flex flex-col gap-3">
+            <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <span className="w-2 h-2 rounded-full bg-amber-500"></span>
-                <h2 className="font-semibold text-xs text-amber-900 uppercase tracking-wider">
-                  Pending Task Verifications ({pendingVerifications.length})
+                <span className="w-2 h-2 rounded-full bg-amber-500" />
+                <h2 className="font-semibold text-xs text-amber-950">
+                  Tasks waiting for review ({pendingVerifications.length})
                 </h2>
               </div>
-              <span className="text-[11px] font-medium text-amber-800">Requires Review</span>
+              <Link href="/tasks" className="text-[11px] font-semibold text-amber-800 hover:underline">
+                View all
+              </Link>
             </div>
 
             <div className="grid grid-cols-1 gap-2">
-              {pendingVerifications.slice(0, 3).map((task) => (
+              {pendingVerifications.slice(0, 3).map((tk) => (
                 <div
-                  key={task.id}
-                  className="bg-white p-3 rounded-lg border border-amber-200/60 shadow-xs flex items-center justify-between gap-3 flex-wrap"
+                  key={tk.id}
+                  className="bg-white p-3.5 rounded-xl border border-amber-200/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                 >
                   <div className="min-w-0 flex-1">
                     <span className="font-semibold text-xs sm:text-sm text-slate-900 block truncate">
-                      {task.title}
+                      {tk.title}
                     </span>
-                    <div className="flex items-center gap-2 mt-0.5 text-[10px] text-slate-500">
-                      <span className="font-medium text-slate-700 capitalize">
-                        Priority: {task.priority}
-                      </span>
-                      <span>•</span>
-                      <span>Submitted for review</span>
+                    <div className="flex items-center gap-2 mt-0.5 text-[11px] text-slate-500">
+                      <span className="capitalize">{tk.priority} priority</span>
+                      <span>·</span>
+                      <span>Ready for sign-off</span>
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 shrink-0">
                     <button
-                      onClick={() => setReviewTask(task)}
-                      className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-medium transition-colors"
+                      onClick={() => setReviewTask(tk)}
+                      className="flex-1 sm:flex-initial px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-medium transition-colors"
                     >
-                      Reject / Revise
+                      Ask for changes
                     </button>
                     <button
-                      onClick={() => verifyTask(task.id, true)}
-                      className="px-3 py-1 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-medium transition-colors flex items-center gap-1 shadow-xs"
+                      onClick={() => verifyTask(tk.id, true)}
+                      className="flex-1 sm:flex-initial px-3 py-1.5 rounded-lg bg-[#0b6b4d] hover:bg-[#08543c] text-white text-xs font-semibold transition-colors flex items-center justify-center gap-1"
                     >
                       <CheckCircle2 className="w-3.5 h-3.5" />
-                      <span>Approve (+XP)</span>
+                      <span>Approve</span>
                     </button>
                   </div>
                 </div>
@@ -366,138 +374,115 @@ export default function DashboardPage() {
         )}
 
         {/* =========================================================================
-            4. ROLE-SPECIFIC WORKSPACE SECTION (Bureau & Admin only)
+            4. BUREAU / ADMIN WORKSPACE COCKPIT
         ========================================================================= */}
         {activeRole === 'admin' ? (
           <section className="flex flex-col gap-3">
-            <div className="flex items-center justify-between px-1">
-              <div className="flex items-center gap-2">
-                <Shield className="w-4 h-4 text-emerald-800" />
-                <h2 className="font-semibold text-xs text-slate-700 uppercase tracking-wider">
-                  Admin Global Oversight
-                </h2>
+            <div className="flex items-center justify-between px-0.5">
+              <div>
+                <h2 className="font-bold text-sm text-slate-900 tracking-tight">Bureau Workspaces</h2>
+                <p className="text-[11px] text-slate-500">Inspect or coordinate any executive role</p>
               </div>
               <button
                 onClick={() => setShowNewTaskModal(true)}
-                className="px-3 py-1.5 rounded-lg bg-emerald-700 text-white text-xs font-medium flex items-center gap-1 hover:bg-emerald-800 shadow-xs"
+                className="px-3 py-1.5 rounded-xl bg-[#0b6b4d] hover:bg-[#08543c] text-white text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-2xs"
               >
                 <Plus className="w-3.5 h-3.5" />
-                <span>Create Task</span>
+                <span>New task</span>
               </button>
             </div>
 
-            {/* Admin Bureau Position Switcher */}
             <BureauPositionSelector />
-            {renderBureauCockpit(activeBureauPosition !== 'all' ? activeBureauPosition : 'vice_president')}
+            <div key={activeBureauPosition} className="animate-card-rise">
+              {renderBureauCockpit(activeBureauPosition !== 'all' ? activeBureauPosition : 'vice_president')}
+            </div>
           </section>
         ) : activeRole === 'bureau' ? (
           <section className="flex flex-col gap-3">
-            <div className="flex items-center justify-between px-1">
-              <div className="flex items-center gap-2">
-                <Layers className="w-4 h-4 text-emerald-800" />
-                <h2 className="font-semibold text-xs text-slate-700 uppercase tracking-wider">
-                  My Bureau Workspace
-                </h2>
+            <div className="flex items-center justify-between px-0.5">
+              <div>
+                <h2 className="font-bold text-sm text-slate-900 tracking-tight">Role Workspace</h2>
+                <p className="text-[11px] text-slate-500">Your executive tools and active follow-ups</p>
               </div>
               <button
                 onClick={() => setShowNewTaskModal(true)}
-                className="px-3 py-1.5 rounded-lg bg-emerald-700 text-white text-xs font-medium flex items-center gap-1 hover:bg-emerald-800 shadow-xs"
+                className="px-3 py-1.5 rounded-xl bg-[#0b6b4d] hover:bg-[#08543c] text-white text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-2xs"
               >
                 <Plus className="w-3.5 h-3.5" />
-                <span>Assign Task</span>
+                <span>Assign task</span>
               </button>
             </div>
 
-            {/* Display only the cockpit assigned to this officer */}
-            {renderBureauCockpit(currentBureauPos)}
+            <div key={currentBureauPos} className="animate-card-rise">
+              {renderBureauCockpit(currentBureauPos)}
+            </div>
           </section>
         ) : null}
 
         {/* =========================================================================
-            5. MY TASKS LIST (Strict Member & Role-Restricted View)
+            5. MY TASKS LIST
         ========================================================================= */}
         <section className="flex flex-col gap-3">
-          <div className="flex items-center justify-between px-1 flex-wrap gap-2">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 px-0.5">
             <div className="flex items-center gap-2">
-              <h2 className="text-sm font-semibold text-slate-900">{t('tasks.title')}</h2>
-              <span className="px-2 py-0.2 rounded-md bg-slate-100 text-slate-700 font-mono text-xs font-medium">
+              <h2 className="text-sm font-bold text-slate-900 tracking-tight">{t('tasks.title')}</h2>
+              <span className="px-2 py-0.2 rounded-md bg-slate-200/70 text-slate-700 tabular-nums text-xs font-semibold">
                 {memberTasks.length}
               </span>
             </div>
 
-            {/* Clean Segmented Filters */}
-            <div className="flex items-center bg-slate-100 p-0.5 rounded-lg overflow-x-auto no-scrollbar text-xs font-medium">
-              <button
-                onClick={() => setTaskFilter('all')}
-                className={`px-2.5 py-1 rounded-md transition-colors ${
-                  taskFilter === 'all' ? 'bg-white text-slate-900 font-semibold shadow-xs' : 'text-slate-500 hover:text-slate-900'
-                }`}
-              >
-                {t('tasks.filterAll')}
-              </button>
-              <button
-                onClick={() => setTaskFilter('todo')}
-                className={`px-2.5 py-1 rounded-md transition-colors ${
-                  taskFilter === 'todo' ? 'bg-white text-slate-900 font-semibold shadow-xs' : 'text-slate-500 hover:text-slate-900'
-                }`}
-              >
-                {t('tasks.statusToDo')}
-              </button>
-              <button
-                onClick={() => setTaskFilter('in_progress')}
-                className={`px-2.5 py-1 rounded-md transition-colors ${
-                  taskFilter === 'in_progress' ? 'bg-white text-slate-900 font-semibold shadow-xs' : 'text-slate-500 hover:text-slate-900'
-                }`}
-              >
-                {t('tasks.statusInProgress')}
-              </button>
-              <button
-                onClick={() => setTaskFilter('waiting_verification')}
-                className={`px-2.5 py-1 rounded-md transition-colors ${
-                  taskFilter === 'waiting_verification' ? 'bg-white text-slate-900 font-semibold shadow-xs' : 'text-slate-500 hover:text-slate-900'
-                }`}
-              >
-                {t('tasks.statusInReview')}
-              </button>
-              <button
-                onClick={() => setTaskFilter('done')}
-                className={`px-2.5 py-1 rounded-md transition-colors ${
-                  taskFilter === 'done' ? 'bg-white text-slate-900 font-semibold shadow-xs' : 'text-slate-500 hover:text-slate-900'
-                }`}
-              >
-                {t('tasks.statusCompleted')}
-              </button>
+            {/* Scrollable Segmented Filter on Mobile */}
+            <div className="flex items-center bg-slate-200/60 p-1 rounded-xl overflow-x-auto no-scrollbar text-xs font-medium max-w-full">
+              {(
+                [
+                  { key: 'all', label: t('tasks.filterAll') },
+                  { key: 'todo', label: t('tasks.statusToDo') },
+                  { key: 'in_progress', label: t('tasks.statusInProgress') },
+                  { key: 'waiting_verification', label: t('tasks.statusInReview') },
+                  { key: 'done', label: t('tasks.statusCompleted') },
+                ] as const
+              ).map((f) => (
+                <button
+                  key={f.key}
+                  onClick={() => setTaskFilter(f.key)}
+                  className={`px-2.5 py-1 rounded-lg transition-all shrink-0 whitespace-nowrap ${
+                    taskFilter === f.key
+                      ? 'bg-white text-slate-900 font-semibold shadow-2xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  {f.label}
+                </button>
+              ))}
             </div>
           </div>
 
-          {/* Task Items */}
           <div className="flex flex-col gap-2">
             {memberTasks.length > 0 ? (
-              memberTasks.map((t) => {
-                const isDone = t.status === 'done';
-                const isWaiting = t.status === 'waiting_verification';
+              memberTasks.map((tk) => {
+                const isDone = tk.status === 'done';
+                const isWaiting = tk.status === 'waiting_verification';
 
                 return (
                   <div
-                    key={t.id}
-                    className="bg-white p-3.5 rounded-xl border border-slate-200 flex items-start justify-between gap-3 shadow-xs hover:border-slate-300 transition-colors"
+                    key={tk.id}
+                    className="surface-interactive p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                   >
                     <div className="flex items-start gap-3 min-w-0">
-                      {/* Interactive Task Completion / Submission */}
                       <button
                         onClick={() => {
                           if (!isDone && !isWaiting) {
-                            submitTaskForVerification(t.id);
+                            submitTaskForVerification(tk.id);
                           }
                         }}
                         disabled={isWaiting}
-                        aria-label="Submit task for completion"
-                        className={`mt-0.5 w-5 h-5 rounded border flex items-center justify-center transition-colors shrink-0 ${
+                        aria-label="Mark task complete"
+                        className={`mt-0.5 w-5 h-5 rounded-md border flex items-center justify-center transition-all shrink-0 ${
                           isDone
-                            ? 'bg-emerald-700 border-emerald-700 text-white'
+                            ? 'bg-[#0b6b4d] border-[#0b6b4d] text-white animate-check-pop'
                             : isWaiting
                             ? 'bg-amber-50 border-amber-300 text-amber-600'
-                            : 'border-slate-300 hover:border-emerald-700 bg-white text-slate-400'
+                            : 'border-slate-300 hover:border-[#0b6b4d] bg-white text-transparent hover:text-emerald-600/40'
                         }`}
                       >
                         {isDone ? (
@@ -509,70 +494,69 @@ export default function DashboardPage() {
                         )}
                       </button>
 
-                      <div className="flex flex-col min-w-0">
+                      <div className="flex flex-col min-w-0 flex-1">
                         <span
-                          className={`text-xs sm:text-sm font-semibold text-slate-900 leading-snug ${
-                            isDone ? 'line-through text-slate-400' : ''
+                          className={`text-xs sm:text-sm font-semibold leading-snug ${
+                            isDone ? 'line-through text-slate-400' : 'text-slate-900'
                           }`}
                         >
-                          {t.title}
+                          {tk.title}
                         </span>
 
-                        {t.description && (
-                          <p className="text-[11px] text-slate-500 mt-0.5 line-clamp-1">{t.description}</p>
+                        {tk.description && (
+                          <p className="text-xs text-slate-500 mt-0.5 line-clamp-2 sm:line-clamp-1">{tk.description}</p>
                         )}
 
-                        {t.rejection_reason && (
-                          <div className="mt-1.5 p-2 rounded-lg bg-rose-50 border border-rose-200/70 text-rose-800 text-[10px] font-medium">
-                            <span className="font-semibold">Revision requested:</span> {t.rejection_reason}
+                        {tk.rejection_reason && (
+                          <div className="mt-2 p-2 rounded-lg bg-rose-50 border border-rose-200/70 text-rose-800 text-[11px]">
+                            <span className="font-semibold">Changes requested:</span> {tk.rejection_reason}
                           </div>
                         )}
 
-                        <div className="flex items-center gap-1.5 mt-2 flex-wrap">
+                        <div className="flex items-center gap-2 mt-2 flex-wrap">
                           <span
-                            className={`px-1.5 py-0.2 rounded text-[10px] font-medium capitalize ${
-                              t.priority === 'urgent'
+                            className={`px-2 py-0.5 rounded-md text-[10px] font-semibold capitalize ${
+                              tk.priority === 'urgent'
                                 ? 'bg-rose-50 text-rose-700 border border-rose-200/60'
-                                : t.priority === 'high'
+                                : tk.priority === 'high'
                                 ? 'bg-amber-50 text-amber-800 border border-amber-200/60'
-                                : 'bg-slate-100 text-slate-700 border border-slate-200/60'
+                                : 'bg-slate-100 text-slate-600'
                             }`}
                           >
-                            {t.priority}
+                            {tk.priority}
                           </span>
 
-                          {t.due_at && (
-                            <span className="font-mono text-[10px] text-slate-500 font-medium flex items-center gap-1">
+                          {tk.due_at && (
+                            <span className="text-[11px] text-slate-500 tabular-nums inline-flex items-center gap-1">
                               <Clock className="w-3 h-3 text-slate-400" />
-                              {new Date(t.due_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
+                              Due {new Date(tk.due_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
                             </span>
                           )}
 
-                          {t.xp_awarded && (
-                            <span className="px-1.5 py-0.2 rounded bg-emerald-50 text-emerald-800 border border-emerald-200/60 text-[10px] font-medium">
-                              +XP Awarded
+                          {tk.xp_awarded && (
+                            <span className="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-800 text-[10px] font-semibold">
+                              +XP credited
                             </span>
                           )}
                         </div>
                       </div>
                     </div>
 
-                    {/* Status Action / Tag */}
-                    <div className="shrink-0 flex flex-col items-end gap-1">
+                    <div className="shrink-0 flex items-center justify-end sm:flex-col sm:items-end gap-1 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100">
                       {isWaiting ? (
-                        <span className="px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-medium">
-                          In Review
+                        <span className="px-2.5 py-1 rounded-lg bg-amber-50 text-amber-800 border border-amber-200/70 text-[11px] font-medium">
+                          In review
                         </span>
                       ) : isDone ? (
-                        <span className="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200 text-[10px] font-medium">
+                        <span className="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-800 text-[11px] font-medium">
                           Completed
                         </span>
                       ) : (
                         <button
-                          onClick={() => submitTaskForVerification(t.id)}
-                          className="px-2.5 py-1 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-[11px] font-medium transition-colors shadow-xs"
+                          onClick={() => submitTaskForVerification(tk.id)}
+                          className="w-full sm:w-auto px-3 py-1.5 rounded-lg bg-[#0b6b4d] hover:bg-[#08543c] text-white text-xs font-semibold transition-colors"
                         >
-                          Submit Done
+                          Mark done
                         </button>
                       )}
                     </div>
@@ -580,66 +564,75 @@ export default function DashboardPage() {
                 );
               })
             ) : (
-              <div className="p-8 bg-white rounded-xl border border-slate-200 text-center text-slate-400 text-xs">
-                No tasks matching this filter.
+              <div className="surface-card p-8 text-center text-slate-400 text-xs">
+                No tasks in this view right now.
               </div>
             )}
           </div>
         </section>
 
         {/* =========================================================================
-            6. UPCOMING EVENTS & RECENT ANNOUNCEMENTS
+            6. UPCOMING EVENT & LATEST CLUB NOTICE
         ========================================================================= */}
         <section className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          {/* Upcoming Event */}
           {nextEvent && (
-            <div className="bg-white rounded-xl p-4 border border-slate-200 shadow-xs flex flex-col justify-between gap-3">
+            <Link
+              href="/events"
+              className="surface-interactive p-4 sm:p-5 flex flex-col justify-between gap-3 group"
+            >
               <div className="flex items-center justify-between">
-                <span className="text-[10px] font-semibold uppercase tracking-wider text-emerald-800 bg-emerald-50 border border-emerald-200/60 px-2 py-0.5 rounded-md">
-                  Upcoming Event
+                <span className="text-[10.5px] font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200/60 px-2 py-0.5 rounded-md">
+                  Next Event
                 </span>
-                <span className="text-xs font-mono text-slate-500">
+                <span className="text-xs text-slate-500 tabular-nums font-medium">
                   {new Date(nextEvent.starts_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
                 </span>
               </div>
               <div>
-                <h3 className="font-semibold text-sm text-slate-900 leading-snug">
+                <h3 className="font-bold text-sm text-slate-900 leading-snug group-hover:text-[#0b6b4d] transition-colors">
                   {nextEvent.title}
                 </h3>
-                <p className="text-xs text-slate-500 line-clamp-2 mt-1">{nextEvent.description}</p>
+                <p className="text-xs text-slate-500 line-clamp-2 mt-1 leading-relaxed">{nextEvent.description}</p>
               </div>
-              <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-xs">
-                <span className="text-slate-600 font-medium">📍 {nextEvent.location}</span>
-                <Link href="/events" className="text-emerald-700 font-medium hover:underline">
-                  Details →
-                </Link>
+              <div className="pt-2.5 border-t border-slate-100 flex items-center justify-between text-xs">
+                <span className="text-slate-600 font-medium inline-flex items-center gap-1 truncate">
+                  <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                  <span className="truncate">{nextEvent.location}</span>
+                </span>
+                <span className="text-[#0b6b4d] font-semibold shrink-0 inline-flex items-center gap-0.5">
+                  Details
+                  <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" />
+                </span>
               </div>
-            </div>
+            </Link>
           )}
 
-          {/* Pinned Announcement */}
           {pinnedAnnouncement && (
-            <div className="bg-white rounded-xl p-4 border border-slate-200 shadow-xs flex flex-col justify-between gap-3">
+            <Link
+              href="/announcements"
+              className="surface-interactive p-4 sm:p-5 flex flex-col justify-between gap-3 group"
+            >
               <div className="flex items-center justify-between">
-                <span className="text-[10px] font-semibold uppercase tracking-wider text-amber-800 bg-amber-50 border border-amber-200/60 px-2 py-0.5 rounded-md flex items-center gap-1">
+                <span className="text-[10.5px] font-semibold text-amber-900 bg-amber-50 border border-amber-200/70 px-2 py-0.5 rounded-md inline-flex items-center gap-1">
                   <Pin className="w-3 h-3 text-amber-600" />
-                  Official Circular
+                  Pinned Notice
                 </span>
-                <span className="text-xs font-mono text-slate-400">ISIMS Chapter</span>
+                <span className="text-xs text-slate-400">Club Bulletin</span>
               </div>
               <div>
-                <h3 className="font-semibold text-sm text-slate-900 leading-snug">
+                <h3 className="font-bold text-sm text-slate-900 leading-snug group-hover:text-[#0b6b4d] transition-colors">
                   {pinnedAnnouncement.title}
                 </h3>
-                <p className="text-xs text-slate-600 line-clamp-2 mt-1">{pinnedAnnouncement.body}</p>
+                <p className="text-xs text-slate-500 line-clamp-2 mt-1 leading-relaxed">{pinnedAnnouncement.body}</p>
               </div>
-              <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-xs">
-                <span className="text-slate-500 text-[11px]">Bureau Memo</span>
-                <Link href="/announcements" className="text-emerald-700 font-medium hover:underline">
-                  All Memos →
-                </Link>
+              <div className="pt-2.5 border-t border-slate-100 flex items-center justify-between text-xs">
+                <span className="text-slate-500">From the Bureau</span>
+                <span className="text-[#0b6b4d] font-semibold inline-flex items-center gap-0.5">
+                  Read notice
+                  <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" />
+                </span>
               </div>
-            </div>
+            </Link>
           )}
         </section>
       </div>
@@ -648,25 +641,33 @@ export default function DashboardPage() {
           REVISION / REJECTION FEEDBACK MODAL
       ========================================================================= */}
       {reviewTask && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs">
-          <div className="bg-white rounded-xl p-5 max-w-sm w-full shadow-xl border border-slate-200 flex flex-col gap-3">
-            <h3 className="font-semibold text-sm text-slate-900">Request Revision for Task</h3>
-            <p className="text-xs text-slate-500">
-              Provide feedback for <strong className="text-slate-800">{reviewTask.title}</strong> so the member can revise and resubmit.
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/40 backdrop-blur-[2px] animate-backdrop">
+          <div className="bg-white rounded-t-3xl sm:rounded-2xl p-5 max-w-sm w-full shadow-2xl border border-slate-200 flex flex-col gap-3.5 animate-sheet-up sm:animate-modal-pop pb-safe">
+            <div className="flex items-center justify-between">
+              <h3 className="font-bold text-sm text-slate-900">Ask for changes</h3>
+              <button
+                onClick={() => setReviewTask(null)}
+                className="w-7 h-7 rounded-full hover:bg-slate-100 flex items-center justify-center text-slate-400"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <p className="text-xs text-slate-500 leading-relaxed">
+              Leave a quick note on <strong className="text-slate-800">{reviewTask.title}</strong> so the assignee knows what to update.
             </p>
             <textarea
               rows={3}
               required
               value={reviewReason}
               onChange={(e) => setReviewReason(e.target.value)}
-              placeholder="e.g. Please attach the voucher receipt from CRDA."
-              className="w-full px-3 py-2 text-xs rounded-lg border border-slate-200 focus:outline-none focus:ring-1 focus:ring-emerald-600/30"
+              placeholder="e.g. Please attach the signed receipt before closing."
+              className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-600/25 focus:border-emerald-600"
             />
-            <div className="flex justify-end gap-2">
+            <div className="flex justify-end gap-2 pt-1">
               <button
                 type="button"
                 onClick={() => setReviewTask(null)}
-                className="px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50"
+                className="px-3.5 py-2 text-xs font-medium rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50"
               >
                 Cancel
               </button>
@@ -677,9 +678,9 @@ export default function DashboardPage() {
                   setReviewTask(null);
                   setReviewReason('');
                 }}
-                className="px-3.5 py-1.5 text-xs font-medium rounded-lg bg-rose-600 text-white hover:bg-rose-700"
+                className="px-4 py-2 text-xs font-semibold rounded-xl bg-rose-600 text-white hover:bg-rose-700"
               >
-                Send Revision Request
+                Send note
               </button>
             </div>
           </div>
@@ -690,45 +691,48 @@ export default function DashboardPage() {
           TASK CREATION MODAL (Bureau & Admin only)
       ========================================================================= */}
       {showNewTaskModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs">
-          <div className="bg-white rounded-xl p-5 max-w-md w-full shadow-lg border border-slate-200 flex flex-col gap-3">
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/40 backdrop-blur-[2px] animate-backdrop">
+          <div className="bg-white rounded-t-3xl sm:rounded-2xl p-5 max-w-md w-full shadow-2xl border border-slate-200 flex flex-col gap-3.5 animate-sheet-up sm:animate-modal-pop pb-safe">
             <div className="flex items-center justify-between">
-              <h3 className="font-semibold text-sm text-slate-900">Create & Assign Chapter Task</h3>
-              <button onClick={() => setShowNewTaskModal(false)} className="text-slate-400 hover:text-slate-600 text-xs">
-                ✕
+              <h3 className="font-bold text-sm text-slate-900">New Chapter Task</h3>
+              <button
+                onClick={() => setShowNewTaskModal(false)}
+                className="w-7 h-7 rounded-full hover:bg-slate-100 flex items-center justify-center text-slate-400"
+              >
+                <X className="w-4 h-4" />
               </button>
             </div>
-            <form onSubmit={handleCreateTask} className="flex flex-col gap-3">
+            <form onSubmit={handleCreateTask} className="flex flex-col gap-3.5">
               <div>
-                <label className="text-xs font-medium text-slate-700">Task Title</label>
+                <label className="text-xs font-semibold text-slate-700">Title</label>
                 <input
                   type="text"
                   required
                   value={newTaskTitle}
                   onChange={(e) => setNewTaskTitle(e.target.value)}
-                  placeholder="e.g. Coordinate Green Wall tree delivery with CRDA"
-                  className="w-full mt-1 px-3 py-1.5 text-xs rounded-lg border border-slate-200 focus:outline-none focus:ring-1 focus:ring-emerald-600/30"
+                  placeholder="e.g. Coordinate tree saplings delivery with CRDA"
+                  className="w-full mt-1 px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-600/25 focus:border-emerald-600"
                 />
               </div>
 
               <div>
-                <label className="text-xs font-medium text-slate-700">Description</label>
+                <label className="text-xs font-semibold text-slate-700">Details (optional)</label>
                 <textarea
                   rows={2}
                   value={newTaskDesc}
                   onChange={(e) => setNewTaskDesc(e.target.value)}
-                  placeholder="Task instructions and expectations..."
-                  className="w-full mt-1 px-3 py-1.5 text-xs rounded-lg border border-slate-200 focus:outline-none focus:ring-1 focus:ring-emerald-600/30"
+                  placeholder="Add context, links, or deliverables..."
+                  className="w-full mt-1 px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-600/25 focus:border-emerald-600"
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="text-xs font-medium text-slate-700">Priority</label>
+                  <label className="text-xs font-semibold text-slate-700">Priority</label>
                   <select
                     value={newTaskPriority}
                     onChange={(e) => setNewTaskPriority(e.target.value as any)}
-                    className="w-full mt-1 px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 bg-white focus:outline-none focus:ring-1 focus:ring-emerald-600/30"
+                    className="w-full mt-1 px-3 py-2 text-xs rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-600/25"
                   >
                     <option value="low">Low (10 XP)</option>
                     <option value="medium">Medium (10 XP)</option>
@@ -737,33 +741,32 @@ export default function DashboardPage() {
                   </select>
                 </div>
 
-                <div className="flex flex-col justify-center">
-                  <label className="text-xs font-medium text-slate-700">XP Verification</label>
-                  <label className="flex items-center gap-2 mt-2 text-xs text-slate-700 cursor-pointer">
+                <div className="flex flex-col justify-end pb-1">
+                  <label className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer select-none">
                     <input
                       type="checkbox"
                       checked={newTaskReqVerify}
                       onChange={(e) => setNewTaskReqVerify(e.target.checked)}
-                      className="rounded text-emerald-700"
+                      className="rounded text-[#0b6b4d] focus:ring-emerald-600"
                     />
-                    <span>Requires Review</span>
+                    <span className="font-medium">Require review before XP</span>
                   </label>
                 </div>
               </div>
 
-              <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+              <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
                 <button
                   type="button"
                   onClick={() => setShowNewTaskModal(false)}
-                  className="px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50"
+                  className="px-3.5 py-2 text-xs font-medium rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-3.5 py-1.5 text-xs font-medium rounded-lg bg-emerald-700 text-white hover:bg-emerald-800"
+                  className="px-4 py-2 text-xs font-semibold rounded-xl bg-[#0b6b4d] text-white hover:bg-[#08543c]"
                 >
-                  Create & Dispatch Task
+                  Create task
                 </button>
               </div>
             </form>
@@ -771,21 +774,24 @@ export default function DashboardPage() {
         </div>
       )}
 
-      {/* QR Pass Modal - Real Cryptographic Pass identical to QR Attendance */}
+      {/* QR Pass Modal */}
       {showQRModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs animate-in fade-in duration-200">
-          <div className="relative max-w-md w-full">
+        <div
+          onClick={() => setShowQRModal(false)}
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/50 backdrop-blur-[2px] animate-backdrop"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="relative max-w-md w-full animate-modal-pop"
+          >
             <button
               onClick={() => setShowQRModal(false)}
-              className="absolute -top-3 -right-3 z-10 w-8 h-8 rounded-full bg-slate-900 text-white flex items-center justify-center hover:bg-slate-800 shadow-md text-sm font-bold transition-transform hover:scale-110"
+              className="absolute -top-3 -right-2 sm:-right-3 z-10 w-8 h-8 rounded-full bg-slate-900 text-white flex items-center justify-center hover:bg-slate-800 shadow-md transition-transform hover:scale-105"
               title="Close Pass"
             >
-              ✕
+              <X className="w-4 h-4" />
             </button>
-            <MemberQRCard
-              user={user}
-              bureauPositions={userBureauPositions}
-            />
+            <MemberQRCard user={user} bureauPositions={userBureauPositions} />
           </div>
         </div>
       )}

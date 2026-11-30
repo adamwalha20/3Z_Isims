@@ -621,15 +621,15 @@ export default function MeetingDetailPageClient({ id }: MeetingDetailPageClientP
 
   return (
     <AppShell>
-      <div className="pt-4 flex flex-col gap-5 max-w-5xl mx-auto w-full pb-20">
+      <div className="pt-4 sm:pt-6 flex flex-col gap-5 max-w-5xl mx-auto w-full stagger-children">
         {/* Navigation Breadcrumb */}
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-2 flex-wrap">
           <Link
             href="/meetings"
-            className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-emerald-700 transition-colors"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-[#0b6b4d] transition-colors"
           >
             <ChevronLeft className="w-4 h-4" />
-            <span>Back to Smart Meeting Archive</span>
+            <span>Back to Meetings</span>
           </Link>
           <div className="flex items-center gap-2">
             <span

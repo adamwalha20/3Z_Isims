@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/auth-context';
@@ -11,11 +11,9 @@ import {
   Mail,
   User,
   GraduationCap,
-  Briefcase,
   ArrowRight,
   AlertCircle,
   CheckCircle2,
-  Sparkles,
   Check,
   Plus,
 } from 'lucide-react';
@@ -23,19 +21,19 @@ import {
 const SUGGESTED_SKILLS = [
   'Web Development',
   'UI/UX Design',
-  'Climate Action & Carbon Audits',
-  'Event Organization & Logistics',
-  'Marketing & Social Media',
-  'Video Production & Photo',
-  'Finance & Sponsorships',
-  'IoT & Embedded Tech',
-  'Community Management',
+  'Sustainability & Audits',
+  'Event Organization',
+  'Social Media & Content',
+  'Photography & Video',
+  'Sponsorships & Finance',
+  'IoT & Hardware',
+  'Community Outreach',
   'Public Speaking',
 ];
 
 export default function SignUpPage() {
   const router = useRouter();
-  const { t, isRtl } = useTranslation();
+  const { t } = useTranslation();
   const { signUp, signInWithGoogle, isLoading } = useAuth();
 
   const [fullName, setFullName] = useState('');
@@ -43,7 +41,7 @@ export default function SignUpPage() {
   const [email, setEmail] = useState('');
   const [studyField, setStudyField] = useState('L2 DSI — Software Development');
   const [departmentId, setDepartmentId] = useState('099d1db2-5d20-49c6-91d0-9fc8a9c715a4');
-  const [skills, setSkills] = useState<string[]>(['Climate Action']);
+  const [skills, setSkills] = useState<string[]>(['Sustainability & Audits']);
   const [customSkill, setCustomSkill] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -73,7 +71,7 @@ export default function SignUpPage() {
     const res = await signInWithGoogle();
     setIsGoogleLoading(false);
     if (!res.success) {
-      setErrorMsg(res.error || 'Failed to sign in with Google. You can register with email below.');
+      setErrorMsg(res.error || 'Could not sign in with Google. You can apply with email below.');
     }
   };
 
@@ -82,17 +80,17 @@ export default function SignUpPage() {
     setErrorMsg('');
 
     if (password !== confirmPassword) {
-      setErrorMsg('Passwords do not match. Please re-enter.');
+      setErrorMsg('Passwords do not match.');
       return;
     }
 
     if (password.length < 6) {
-      setErrorMsg('Password must be at least 6 characters long.');
+      setErrorMsg('Password must be at least 6 characters.');
       return;
     }
 
     if (skills.length === 0) {
-      setErrorMsg('Please select at least one skill.');
+      setErrorMsg('Please select at least one area of interest.');
       return;
     }
 
@@ -107,105 +105,87 @@ export default function SignUpPage() {
     });
 
     if (!res.success) {
-      setErrorMsg(res.error || 'Registration failed. Please check your information.');
+      setErrorMsg(res.error || 'Registration failed. Please check your details.');
     } else {
       setIsSuccess(true);
     }
   };
 
   return (
-    <div className="min-h-screen flex flex-col justify-center items-center p-4 bg-[#f4f9f6] py-12">
-      <div className="w-full max-w-lg flex flex-col gap-4">
-        {/* Language Switcher Bar */}
-        <div className="flex justify-end">
+    <div className="min-h-screen flex flex-col justify-center items-center p-4 sm:p-6 py-10 bg-campus-grid">
+      <div className="w-full max-w-lg flex flex-col gap-5 animate-page-enter">
+        <div className="flex items-center justify-between">
+          <Link href="/" className="inline-flex items-center gap-2 group">
+            <div className="w-8 h-8 rounded-lg bg-[#0b6b4d] text-white flex items-center justify-center font-bold text-xs shadow-xs transition-transform group-hover:scale-105">
+              3Z
+            </div>
+            <div className="flex flex-col">
+              <span className="font-bold text-sm text-slate-900 tracking-tight leading-none">3ZERO Club</span>
+              <span className="text-[10.5px] text-slate-500 mt-0.5">ISIMS Sfax</span>
+            </div>
+          </Link>
           <LanguageSwitcher variant="header" />
         </div>
 
-        {/* Header Branding */}
-        <div className="flex flex-col items-center text-center gap-2">
-          <Link href="/" className="group flex flex-col items-center gap-2">
-            <div className="w-14 h-14 rounded-3xl bg-gradient-to-tr from-emerald-800 to-emerald-500 p-0.5 shadow-md flex items-center justify-center group-hover:scale-105 transition-transform">
-              <div className="w-full h-full bg-white rounded-[22px] flex items-center justify-center">
-                <span className="material-symbols-outlined text-[30px] text-emerald-700 font-bold">eco</span>
-              </div>
-            </div>
-            <div>
-              <div className="flex items-center justify-center gap-2">
-                <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight">3ZERO CLUB</h1>
-                <span className="text-xs font-bold uppercase tracking-wider bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full">
-                  ISIMS
-                </span>
-              </div>
-              <p className="text-xs text-slate-500 mt-0.5">
-                ZERO EXCLUSION CARBON POVERTY • Sfax Chapter Hub
-              </p>
-            </div>
-          </Link>
-        </div>
-
-        {/* Card Content */}
-        <div className="bg-white rounded-3xl p-6 sm:p-8 shadow-xl border border-emerald-900/10 flex flex-col gap-5">
+        <div className="surface-card p-5 sm:p-7 flex flex-col gap-5">
           {isSuccess ? (
-            <div className="flex flex-col items-center text-center py-6 gap-4 animate-in fade-in zoom-in duration-300">
-              <div className="w-16 h-16 rounded-3xl bg-emerald-100 text-emerald-700 flex items-center justify-center shadow-inner">
-                <CheckCircle2 className="w-9 h-9" />
+            <div className="flex flex-col items-center text-center py-4 gap-4 animate-card-rise">
+              <div className="w-14 h-14 rounded-2xl bg-emerald-50 border border-emerald-200/80 text-[#0b6b4d] flex items-center justify-center">
+                <CheckCircle2 className="w-7 h-7" />
               </div>
               <div className="flex flex-col gap-1">
-                <h2 className="text-xl font-extrabold text-slate-900">Application Submitted!</h2>
-                <p className="text-xs text-slate-600 max-w-sm">
-                  Welcome to 3ZERO Club ISIMS, <span className="font-bold text-slate-900">{fullName}</span>! Your profile with your selected skills and department has been saved. The Bureau Administrator can now assign roles and project tasks to your profile.
+                <h2 className="text-xl font-bold text-slate-900 tracking-[-0.02em]">Application received</h2>
+                <p className="text-xs text-slate-500 max-w-sm leading-relaxed">
+                  Thanks for applying, <strong className="text-slate-800">{fullName}</strong>. Our HR officer will review your student ID and notify you as soon as your membership is activated.
                 </p>
               </div>
 
-              <div className="w-full p-4 rounded-2xl bg-emerald-50/80 border border-emerald-200 text-left text-xs flex flex-col gap-2 text-emerald-950">
-                <div className="flex justify-between items-center text-[11px] font-bold text-emerald-800">
-                  <span>Student ID</span>
-                  <span className="font-mono bg-white px-2 py-0.5 rounded-md border border-emerald-200">{studentId || 'ISIMS-PENDING'}</span>
+              <div className="w-full p-4 rounded-xl bg-[#f7f8f6] border border-slate-200/80 text-left text-xs flex flex-col gap-2">
+                <div className="flex justify-between items-center">
+                  <span className="text-slate-500">Student ID</span>
+                  <span className="font-mono font-semibold text-slate-800">{studentId || 'Pending'}</span>
                 </div>
-                <div className="flex justify-between items-center text-[11px]">
-                  <span className="text-emerald-700">Field of Study</span>
-                  <span className="font-semibold">{studyField}</span>
+                <div className="flex justify-between items-center">
+                  <span className="text-slate-500">Field of study</span>
+                  <span className="font-medium text-slate-800 truncate max-w-[200px]">{studyField}</span>
                 </div>
-                <div className="flex justify-between items-center text-[11px]">
-                  <span className="text-emerald-700">Skills Attached</span>
-                  <span className="font-semibold">{skills.length} skills</span>
-                </div>
-                <div className="flex justify-between items-center text-[11px]">
-                  <span className="text-emerald-700">Membership Status</span>
-                  <span className="bg-amber-100 text-amber-800 font-bold px-2 py-0.5 rounded-full text-[10px]">Registered (Pending Review)</span>
+                <div className="flex justify-between items-center">
+                  <span className="text-slate-500">Status</span>
+                  <span className="bg-amber-50 text-amber-800 border border-amber-200/70 font-semibold px-2 py-0.5 rounded-md text-[10.5px]">
+                    Pending review
+                  </span>
                 </div>
               </div>
 
               <button
                 onClick={() => router.push('/')}
-                className="w-full py-3 px-4 rounded-xl bg-emerald-700 text-white font-bold text-xs hover:bg-emerald-800 active:scale-95 transition-all flex items-center justify-center gap-2 shadow-sm mt-2"
+                className="w-full py-2.5 px-4 rounded-xl bg-[#0b6b4d] text-white font-semibold text-xs hover:bg-[#08543c] transition-all flex items-center justify-center gap-2"
               >
-                <span>Enter Workspace</span>
+                <span>Continue</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
             </div>
           ) : (
             <>
-              <div className="flex flex-col gap-1">
-                <h2 className="text-lg font-extrabold text-slate-900">Join 3ZERO Club ISIMS</h2>
-                <p className="text-xs text-slate-500">
-                  Register your skills and department to join climate projects or apply for bureau responsibilities.
+              <div>
+                <h1 className="text-xl font-bold text-slate-900 tracking-[-0.02em]">{t('auth.signupTitle')}</h1>
+                <p className="text-xs text-slate-500 mt-1 leading-relaxed">
+                  Tell us your field of study and preferred unit so we can connect you with the right team at ISIMS.
                 </p>
               </div>
 
               {errorMsg && (
-                <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-center gap-2">
-                  <AlertCircle className="w-4 h-4 shrink-0" />
+                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200/80 text-rose-800 text-xs flex items-center gap-2 animate-dropdown">
+                  <AlertCircle className="w-4 h-4 shrink-0 text-rose-600" />
                   <span>{errorMsg}</span>
                 </div>
               )}
 
-              {/* Google Sign Up Button */}
               <button
                 type="button"
                 onClick={handleGoogleSignUp}
                 disabled={isLoading || isGoogleLoading}
-                className="w-full py-3 px-4 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-bold text-xs active:scale-95 transition-all flex items-center justify-center gap-2.5 shadow-xs disabled:opacity-50"
+                className="w-full py-2.5 px-4 rounded-xl bg-white hover:bg-slate-50 border border-slate-200/90 text-slate-700 font-semibold text-xs transition-all flex items-center justify-center gap-2.5 shadow-2xs disabled:opacity-50"
               >
                 <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24">
                   <path
@@ -225,36 +205,34 @@ export default function SignUpPage() {
                     d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"
                   />
                 </svg>
-                <span>{isGoogleLoading ? 'Connecting to Google...' : 'Sign up with Google'}</span>
+                <span>{isGoogleLoading ? 'Connecting...' : 'Sign up with Google'}</span>
               </button>
 
-              {/* Divider */}
               <div className="flex items-center gap-3">
-                <div className="flex-1 h-px bg-slate-200"></div>
-                <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">or register with email</span>
-                <div className="flex-1 h-px bg-slate-200"></div>
+                <div className="flex-1 h-px bg-slate-200/80" />
+                <span className="text-[11px] font-medium text-slate-400">or apply with email</span>
+                <div className="flex-1 h-px bg-slate-200/80" />
               </div>
 
-              <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-                {/* Full Name & Student ID */}
+              <form onSubmit={handleSubmit} className="flex flex-col gap-3.5">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="text-xs font-bold text-slate-700">Full Name *</label>
+                    <label className="text-xs font-semibold text-slate-700">Full name *</label>
                     <div className="relative mt-1">
                       <input
                         type="text"
                         required
                         value={fullName}
                         onChange={(e) => setFullName(e.target.value)}
-                        placeholder="e.g. Aziz Ben Salah"
-                        className="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                        placeholder="Aziz Ben Salah"
+                        className="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-[#0b6b4d]"
                       />
-                      <User className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+                      <User className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                     </div>
                   </div>
 
                   <div>
-                    <label className="text-xs font-bold text-slate-700">Student ID / Matricule *</label>
+                    <label className="text-xs font-semibold text-slate-700">Student ID *</label>
                     <div className="relative mt-1">
                       <input
                         type="text"
@@ -262,16 +240,15 @@ export default function SignUpPage() {
                         value={studentId}
                         onChange={(e) => setStudentId(e.target.value)}
                         placeholder="ISIMS-2025-XXXX"
-                        className="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-600 font-mono"
+                        className="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-[#0b6b4d] font-mono"
                       />
-                      <GraduationCap className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+                      <GraduationCap className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                     </div>
                   </div>
                 </div>
 
-                {/* Email */}
                 <div>
-                  <label className="text-xs font-bold text-slate-700">University / Personal Email *</label>
+                  <label className="text-xs font-semibold text-slate-700">Email address *</label>
                   <div className="relative mt-1">
                     <input
                       type="email"
@@ -279,36 +256,35 @@ export default function SignUpPage() {
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder="student@isims.u-sfax.tn"
-                      className="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                      className="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-[#0b6b4d]"
                     />
-                    <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+                    <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                   </div>
                 </div>
 
-                {/* Study Field & Department Preference */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="text-xs font-bold text-slate-700">Field of Study</label>
+                    <label className="text-xs font-semibold text-slate-700">Field of study</label>
                     <select
                       value={studyField}
                       onChange={(e) => setStudyField(e.target.value)}
-                      className="w-full mt-1 px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-600 bg-white"
+                      className="w-full mt-1 px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-[#0b6b4d] bg-white"
                     >
                       <option value="L1 Computer Science & Multimedia">L1 CS & Multimedia</option>
                       <option value="L2 DSI — Software Development">L2 DSI (Software Dev)</option>
                       <option value="L2 SEM — Embedded Systems & IoT">L2 SEM (Embedded IoT)</option>
                       <option value="L3 Multimedia & 3D Design">L3 Multimedia & 3D</option>
-                      <option value="Master Climate Tech & Green AI">Master Green AI</option>
-                      <option value="Engineering & Applied Sciences">Applied Sciences</option>
+                      <option value="Master Climate Tech & Green AI">Master Computer Science</option>
+                      <option value="Engineering & Applied Sciences">Engineering & Applied Sciences</option>
                     </select>
                   </div>
 
                   <div>
-                    <label className="text-xs font-bold text-slate-700">Interested Department *</label>
+                    <label className="text-xs font-semibold text-slate-700">Preferred unit *</label>
                     <select
                       value={departmentId}
                       onChange={(e) => setDepartmentId(e.target.value)}
-                      className="w-full mt-1 px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-600 bg-white"
+                      className="w-full mt-1 px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-[#0b6b4d] bg-white"
                     >
                       <option value="099d1db2-5d20-49c6-91d0-9fc8a9c715a4">Training & Innovation</option>
                       <option value="3ffc2c42-b04d-4c83-a764-a1bcbac793d1">Communications & Media</option>
@@ -319,13 +295,12 @@ export default function SignUpPage() {
                   </div>
                 </div>
 
-                {/* Skills Picker */}
                 <div>
                   <div className="flex items-center justify-between mb-1.5">
-                    <label className="text-xs font-bold text-slate-700">What Skills Do You Have? *</label>
-                    <span className="text-[11px] text-emerald-700 font-semibold">{skills.length} selected</span>
+                    <label className="text-xs font-semibold text-slate-700">Skills & interests *</label>
+                    <span className="text-[11px] text-[#0b6b4d] font-semibold tabular-nums">{skills.length} selected</span>
                   </div>
-                  <div className="flex flex-wrap gap-1.5 p-3 rounded-2xl bg-slate-50 border border-slate-200 max-h-40 overflow-y-auto no-scrollbar">
+                  <div className="flex flex-wrap gap-1.5 p-3 rounded-xl bg-[#f7f8f6] border border-slate-200/80 max-h-36 overflow-y-auto no-scrollbar">
                     {SUGGESTED_SKILLS.map((sk) => {
                       const active = skills.includes(sk);
                       return (
@@ -333,10 +308,10 @@ export default function SignUpPage() {
                           key={sk}
                           type="button"
                           onClick={() => toggleSkill(sk)}
-                          className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold transition-all ${
+                          className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-medium transition-all ${
                             active
-                              ? 'bg-emerald-700 text-white shadow-xs'
-                              : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'
+                              ? 'bg-[#0b6b4d] text-white'
+                              : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
                           }`}
                         >
                           {active && <Check className="w-3 h-3" />}
@@ -351,83 +326,69 @@ export default function SignUpPage() {
                       type="text"
                       value={customSkill}
                       onChange={(e) => setCustomSkill(e.target.value)}
-                      placeholder="Add another skill (e.g. React, Permaculture, Blender)"
-                      className="flex-1 px-3 py-1.5 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                      placeholder="Add another skill..."
+                      className="flex-1 px-3 py-1.5 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-[#0b6b4d]"
                     />
                     <button
                       type="button"
                       onClick={handleAddCustomSkill}
-                      className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-colors"
+                      className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition-colors"
                     >
                       <Plus className="w-4 h-4" />
                     </button>
                   </div>
                 </div>
 
-                {/* Passwords */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="text-xs font-bold text-slate-700">Password *</label>
+                    <label className="text-xs font-semibold text-slate-700">Password *</label>
                     <div className="relative mt-1">
                       <input
                         type="password"
                         required
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
-                        placeholder="••••••••••••"
-                        className="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                        placeholder="••••••••"
+                        className="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-[#0b6b4d]"
                       />
-                      <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+                      <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                     </div>
                   </div>
 
                   <div>
-                    <label className="text-xs font-bold text-slate-700">Confirm Password *</label>
+                    <label className="text-xs font-semibold text-slate-700">Confirm password *</label>
                     <div className="relative mt-1">
                       <input
                         type="password"
                         required
                         value={confirmPassword}
                         onChange={(e) => setConfirmPassword(e.target.value)}
-                        placeholder="••••••••••••"
-                        className="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                        placeholder="••••••••"
+                        className="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-[#0b6b4d]"
                       />
-                      <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+                      <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                     </div>
                   </div>
-                </div>
-
-                <div className="flex items-start gap-2 pt-1 text-[11px] text-slate-500">
-                  <span className="material-symbols-outlined text-[16px] text-emerald-700 shrink-0 mt-0.5">verified</span>
-                  <span>
-                    By registering, you commit to upholding the values of the 3ZERO charter: Zero Exclusion, Zero Carbon, Zero Poverty.
-                  </span>
                 </div>
 
                 <button
                   type="submit"
                   disabled={isLoading || isGoogleLoading}
-                  className="w-full py-3 px-4 rounded-xl bg-emerald-700 text-white font-bold text-xs hover:bg-emerald-800 active:scale-95 transition-all flex items-center justify-center gap-2 shadow-sm disabled:opacity-50 mt-1"
+                  className="w-full py-2.5 px-4 rounded-xl bg-[#0b6b4d] text-white font-semibold text-xs hover:bg-[#08543c] transition-all flex items-center justify-center gap-2 shadow-2xs disabled:opacity-50 mt-1"
                 >
-                  <span>{isLoading ? 'Creating Account & Passport...' : 'Submit Registration'}</span>
+                  <span>{isLoading ? t('auth.signingUp') : t('auth.signUpButton')}</span>
                   <ArrowRight className="w-4 h-4" />
                 </button>
               </form>
 
-              {/* Already have an account */}
-              <div className="flex items-center justify-center gap-1.5 pt-2 border-t border-slate-100 text-xs text-slate-600">
-                <span>Already registered as a member?</span>
-                <Link href="/login" className="font-bold text-emerald-700 hover:underline">
-                  Sign In
+              <div className="flex items-center justify-center gap-1.5 pt-3 border-t border-slate-100 text-xs text-slate-600">
+                <span>{t('auth.haveAccount')}</span>
+                <Link href="/login" className="font-semibold text-[#0b6b4d] hover:underline">
+                  {t('nav.signIn')}
                 </Link>
               </div>
             </>
           )}
-        </div>
-
-        {/* Footer */}
-        <div className="text-center text-[11px] text-slate-400">
-          ZERO EXCLUSION CARBON POVERTY • ISIMS University Campus Club
         </div>
       </div>
     </div>

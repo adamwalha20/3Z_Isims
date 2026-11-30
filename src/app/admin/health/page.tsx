@@ -154,7 +154,7 @@ export default function AdminSystemHealthPage() {
 
   return (
     <AppShell>
-      <div className="pt-4 flex flex-col gap-5 max-w-5xl mx-auto w-full pb-20">
+      <div className="pt-4 sm:pt-6 flex flex-col gap-5 max-w-5xl mx-auto w-full stagger-children">
         {/* Header Strip */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">

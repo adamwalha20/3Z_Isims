@@ -2,28 +2,39 @@
 
 @layer base {
   :root {
-    --primary: #006948;
-    --primary-hover: #005338;
-    --primary-container: #00855d;
-    --secondary: #006e2a;
-    --secondary-container: #3ce36a;
-    --surface: #f4f9f6;
-    --surface-container: #e8f4ee;
-    --surface-container-low: #edf6f1;
+    --primary: #0b6b4d;
+    --primary-hover: #08543c;
+    --primary-container: #0f7a58;
+    --secondary: #14532d;
+    --secondary-container: #dcfce7;
+    --surface: #f7f8f6;
+    --surface-container: #eef2ee;
+    --surface-container-low: #f2f5f2;
     --surface-container-lowest: #ffffff;
-    --on-surface: #0d1c32;
-    --on-surface-variant: #3d4a42;
-    --outline: #6d7a72;
-    --outline-subdued: #e1e8e2;
+    --on-surface: #111827;
+    --on-surface-variant: #475569;
+    --outline: #64748b;
+    --outline-subdued: #e2e8f0;
+    --ease-out-expo: cubic-bezier(0.22, 1, 0.36, 1);
+    --ease-spring: cubic-bezier(0.16, 1, 0.3, 1);
   }
 
-  html, body {
+  html {
+    width: 100%;
+    overflow-x: clip;
+    scroll-behavior: smooth;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
     width: 100%;
     margin: 0;
     padding: 0;
-    background-color: #f8fafc;
+    overflow-x: clip;
+    background-color: #f7f8f6;
     color: #0f172a;
-    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     direction: ltr;
@@ -49,42 +60,272 @@
     text-align: left !important;
   }
 
+  /* Tabular numerals for metrics, counters, timers & tables */
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Tactile interactive defaults */
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+
+  button:active:not(:disabled),
+  a.btn-press:active {
+    transform: scale(0.98);
+  }
+
+  /* Prevent iOS Safari auto-zoom on form focus while keeping desktop crisp */
+  @media (max-width: 640px) {
+    input[type="text"],
+    input[type="email"],
+    input[type="password"],
+    input[type="search"],
+    input[type="tel"],
+    input[type="url"],
+    input[type="number"],
+    input[type="date"],
+    input[type="datetime-local"],
+    select,
+    textarea {
+      font-size: 16px !important;
+    }
+  }
+
   .pb-safe {
-    padding-bottom: env(safe-area-inset-bottom, 16px);
+    padding-bottom: env(safe-area-inset-bottom, 14px);
   }
 
   .pt-safe {
-    padding-top: env(safe-area-inset-top, 12px);
+    padding-top: env(safe-area-inset-top, 0px);
   }
 }
 
-/* Professional Surface & Elevation Utilities */
+/* ============================================================================
+   HUMAN-CRAFTED MOTION & CHOREOGRAPHY SYSTEM
+   ============================================================================ */
+
+@keyframes pageEnter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes cardRise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes dropdownReveal {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes backdropFade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes sheetUp {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes modalPop {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.975);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes checkPop {
+  0% {
+    transform: scale(0.8);
+  }
+  50% {
+    transform: scale(1.14);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes subtleFloat {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-3px);
+  }
+}
+
+.animate-page-enter {
+  animation: pageEnter 0.34s var(--ease-out-expo) both;
+}
+
+.animate-card-rise {
+  animation: cardRise 0.38s var(--ease-out-expo) both;
+}
+
+.animate-dropdown {
+  animation: dropdownReveal 0.2s var(--ease-spring) both;
+  transform-origin: top;
+}
+
+.animate-backdrop {
+  animation: backdropFade 0.2s ease-out both;
+}
+
+.animate-sheet-up {
+  animation: sheetUp 0.28s var(--ease-spring) both;
+}
+
+.animate-modal-pop {
+  animation: modalPop 0.24s var(--ease-spring) both;
+}
+
+.animate-check-pop {
+  animation: checkPop 0.26s var(--ease-spring) both;
+}
+
+.animate-float-subtle {
+  animation: subtleFloat 4s ease-in-out infinite;
+}
+
+/* Automatic gentle stagger for direct children of page containers */
+.stagger-children > * {
+  animation: cardRise 0.38s var(--ease-out-expo) both;
+}
+.stagger-children > *:nth-child(1) { animation-delay: 0ms; }
+.stagger-children > *:nth-child(2) { animation-delay: 45ms; }
+.stagger-children > *:nth-child(3) { animation-delay: 90ms; }
+.stagger-children > *:nth-child(4) { animation-delay: 135ms; }
+.stagger-children > *:nth-child(5) { animation-delay: 175ms; }
+.stagger-children > *:nth-child(6) { animation-delay: 210ms; }
+.stagger-children > *:nth-child(n+7) { animation-delay: 240ms; }
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-page-enter,
+  .animate-card-rise,
+  .animate-dropdown,
+  .animate-backdrop,
+  .animate-sheet-up,
+  .animate-modal-pop,
+  .animate-check-pop,
+  .animate-float-subtle,
+  .stagger-children > * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* ============================================================================
+   SURFACE, ELEVATION & INTERACTIVE UTILITIES
+   ============================================================================ */
+
+.surface-card {
+  background-color: #ffffff;
+  border: 1px solid rgba(226, 232, 240, 0.9);
+  border-radius: 1rem;
+  box-shadow:
+    0 1px 2px rgba(15, 23, 42, 0.03),
+    0 4px 12px -2px rgba(15, 23, 42, 0.025);
+}
+
+.surface-interactive {
+  background-color: #ffffff;
+  border: 1px solid rgba(226, 232, 240, 0.9);
+  border-radius: 1rem;
+  box-shadow:
+    0 1px 2px rgba(15, 23, 42, 0.03),
+    0 4px 12px -2px rgba(15, 23, 42, 0.025);
+  transition:
+    transform 0.22s var(--ease-out-expo),
+    box-shadow 0.22s var(--ease-out-expo),
+    border-color 0.2s ease;
+}
+
+.surface-interactive:hover {
+  transform: translateY(-1.5px);
+  border-color: rgba(16, 185, 129, 0.35);
+  box-shadow:
+    0 4px 12px -2px rgba(15, 23, 42, 0.06),
+    0 10px 24px -4px rgba(11, 107, 77, 0.06);
+}
+
 .card-clean {
   background-color: #ffffff;
   border: 1px solid #e2e8f0;
-  border-radius: 0.75rem;
-  box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.04);
+  border-radius: 0.875rem;
+  box-shadow: 0 1px 2px 0 rgba(15, 23, 42, 0.035);
 }
 
 .badge-gradient {
-  background: #006948;
+  background: #0b6b4d;
 }
 
 .badge-gradient-dark {
-  background: #004d35;
+  background: #074733;
 }
 
 .card-luminous {
-  box-shadow: 0 1px 3px 0 rgba(15, 23, 42, 0.05), 0 1px 2px -1px rgba(15, 23, 42, 0.05);
+  box-shadow:
+    0 1px 3px 0 rgba(15, 23, 42, 0.04),
+    0 4px 12px -2px rgba(15, 23, 42, 0.03);
 }
 
 .card-hover {
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  transition:
+    transform 0.2s var(--ease-out-expo),
+    border-color 0.18s ease,
+    box-shadow 0.2s var(--ease-out-expo);
 }
 
 .card-hover:hover {
+  transform: translateY(-1px);
   border-color: #cbd5e1;
-  box-shadow: 0 4px 6px -1px rgba(15, 23, 42, 0.06), 0 2px 4px -2px rgba(15, 23, 42, 0.04);
+  box-shadow:
+    0 6px 16px -3px rgba(15, 23, 42, 0.06),
+    0 2px 6px -2px rgba(15, 23, 42, 0.04);
+}
+
+/* Subtle architectural dot grid for auth & hero backdrops */
+.bg-campus-grid {
+  background-color: #f7f8f6;
+  background-image: radial-gradient(rgba(15, 23, 42, 0.065) 1px, transparent 1px);
+  background-size: 20px 20px;
 }
 
 /* Scrollbar Utility */

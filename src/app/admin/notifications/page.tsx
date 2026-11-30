@@ -75,8 +75,8 @@ export default function AdminNotificationsPage() {
       // 1. Fetch counts
       const { count: notifCount } = await supabase.from('notifications').select('*', { count: 'exact', head: true });
       const { count: pendingCount } = await supabase.from('scheduled_email_reminders').select('*', { count: 'exact', head: true }).eq('status', 'pending');
-      const { count: sentCount } = await supabase.from('email_delivery_logs').select('*', { count: 'exact', head: true }).in('status', ['sent', 'delivered']);
-      const { count: failedCount } = await supabase.from('email_delivery_logs').select('*', { count: 'exact', head: true }).eq('status', 'failed');
+      const { count: sentCount } = await supabase.from('email_delivery_logs').select('*', { count: 'exact', head: true }).in('delivery_status', ['sent', 'delivered', 'simulated']);
+      const { count: failedCount } = await supabase.from('email_delivery_logs').select('*', { count: 'exact', head: true }).eq('delivery_status', 'failed');
 
       setStats({
         totalNotifications: notifCount || 0,
@@ -219,9 +219,9 @@ export default function AdminNotificationsPage() {
 
   return (
     <AppShell>
-      <div className="max-w-7xl mx-auto px-4 py-8 space-y-8">
+      <div className="pt-4 sm:pt-6 max-w-6xl mx-auto w-full flex flex-col gap-5 stagger-children">
         {/* Header */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white rounded-3xl p-6 md:p-8 border border-emerald-900/10 shadow-sm">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 surface-card p-5 sm:p-6">
           <div className="flex items-center gap-4">
             <div className="w-12 h-12 rounded-2xl bg-emerald-700 text-white flex items-center justify-center shadow-md">
               <Mail className="w-6 h-6" />

@@ -166,7 +166,7 @@ export default function AdminRecycleBinPage() {
 
   return (
     <AppShell>
-      <div className="max-w-5xl mx-auto px-4 py-8 space-y-6 pb-24">
+      <div className="pt-4 sm:pt-6 max-w-5xl mx-auto w-full flex flex-col gap-5 stagger-children">
         {/* Navigation Bar */}
         <div className="flex items-center justify-between flex-wrap gap-2">
           <Link

@@ -6,17 +6,18 @@ import { LanguageProvider } from '@/lib/i18n/context';
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
-  maximumScale: 1,
-  userScalable: false,
+  maximumScale: 5,
+  userScalable: true,
   viewportFit: 'cover',
+  themeColor: '#ffffff',
 };
 
 export const metadata: Metadata = {
-  title: 'ZEC Campus Hub — 3ZERO Club ISIMS Sfax',
+  title: '3ZERO Club ISIMS — Campus Workspace',
   description:
-    'Official digital operations platform for ZERO EXCLUSION CARBON POVERTY — Campus Club ISIMS Sfax Chapter. Centralized workspace for members, bureau, projects, tasks, meetings, and handover records.',
-  keywords: ['3ZERO', 'ISIMS', 'Sfax', 'Climate Tech', 'Carbon Poverty', 'University Club', 'Campus Hub'],
-  authors: [{ name: 'ISIMS 3ZERO Bureau' }],
+    'Student workspace and operations hub for 3ZERO Club ISIMS Sfax. Projects, tasks, attendance pass, meetings, and club records.',
+  keywords: ['3ZERO', 'ISIMS', 'Sfax', 'Sustainability', 'University Club', 'Student Workspace'],
+  authors: [{ name: '3ZERO Club ISIMS Sfax' }],
 };
 
 export default function RootLayout({
@@ -38,7 +39,7 @@ export default function RootLayout({
           rel="stylesheet"
         />
       </head>
-      <body className="bg-[#f4f9f6] text-[#0d1c32] antialiased min-h-screen flex flex-col">
+      <body className="bg-[#f7f8f6] text-slate-900 antialiased min-h-screen flex flex-col selection:bg-emerald-100 selection:text-emerald-950">
         <LanguageProvider>
           <AuthProvider>{children}</AuthProvider>
         </LanguageProvider>

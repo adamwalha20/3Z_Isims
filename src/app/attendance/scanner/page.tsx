@@ -179,7 +179,11 @@ export default function AttendanceScannerPage() {
         { facingMode: 'environment' }, // Rear camera preferred on mobile
         {
           fps: 15,
-          qrbox: { width: 250, height: 250 },
+          qrbox: (viewfinderWidth: number, viewfinderHeight: number) => {
+            const minEdge = Math.min(viewfinderWidth, viewfinderHeight);
+            const boxSize = Math.max(175, Math.min(250, Math.floor(minEdge * 0.72)));
+            return { width: boxSize, height: boxSize };
+          },
           aspectRatio: 1.0,
         },
         async (decodedText) => {

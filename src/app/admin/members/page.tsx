@@ -206,7 +206,7 @@ export default function AdminMembersManagementPage() {
 
   return (
     <AppShell>
-      <div className="pt-4 flex flex-col gap-5 max-w-5xl mx-auto w-full pb-24">
+      <div className="pt-4 sm:pt-6 flex flex-col gap-5 max-w-5xl mx-auto w-full stagger-children">
         {/* Navigation & Header */}
         <div className="flex items-center justify-between flex-wrap gap-2">
           <div className="flex items-center gap-2">
@@ -262,33 +262,33 @@ export default function AdminMembersManagementPage() {
         )}
 
         {/* Tab Switcher & Search Bar */}
-        <div className="bg-white rounded-3xl p-4 border border-emerald-900/10 shadow-xs flex flex-col gap-3">
-          <div className="flex items-center justify-between flex-wrap gap-2">
-            <div className="inline-flex p-1 bg-slate-100 rounded-2xl text-xs font-bold">
+        <div className="surface-card p-4 flex flex-col gap-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <div className="flex items-center p-1 bg-slate-200/60 rounded-xl text-xs font-semibold overflow-x-auto no-scrollbar max-w-full">
               <button
                 onClick={() => setActiveTab('all')}
-                className={`px-3.5 py-1.5 rounded-xl transition-all ${activeTab === 'all' ? 'bg-emerald-800 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                className={`px-3 py-1.5 rounded-lg transition-all whitespace-nowrap shrink-0 tabular-nums ${activeTab === 'all' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-600 hover:text-slate-900'
                   }`}
               >
                 All Active ({members.filter((m) => m.membership?.membership_status !== 'removed').length})
               </button>
               <button
                 onClick={() => setActiveTab('pending')}
-                className={`px-3.5 py-1.5 rounded-xl transition-all ${activeTab === 'pending' ? 'bg-emerald-800 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                className={`px-3 py-1.5 rounded-lg transition-all whitespace-nowrap shrink-0 tabular-nums ${activeTab === 'pending' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-600 hover:text-slate-900'
                   }`}
               >
                 Pending ({pendingMembers.length})
               </button>
               <button
                 onClick={() => setActiveTab('suspended')}
-                className={`px-3.5 py-1.5 rounded-xl transition-all ${activeTab === 'suspended' ? 'bg-emerald-800 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                className={`px-3 py-1.5 rounded-lg transition-all whitespace-nowrap shrink-0 tabular-nums ${activeTab === 'suspended' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-600 hover:text-slate-900'
                   }`}
               >
                 Suspended ({members.filter((m) => m.membership?.membership_status === 'suspended').length})
               </button>
               <button
                 onClick={() => setActiveTab('removed')}
-                className={`px-3.5 py-1.5 rounded-xl transition-all ${activeTab === 'removed' ? 'bg-emerald-800 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                className={`px-3 py-1.5 rounded-lg transition-all whitespace-nowrap shrink-0 tabular-nums ${activeTab === 'removed' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-600 hover:text-slate-900'
                   }`}
               >
                 Removed ({members.filter((m) => m.membership?.membership_status === 'removed').length})

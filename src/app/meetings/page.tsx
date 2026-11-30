@@ -214,30 +214,23 @@ export default function MeetingsPage() {
 
   return (
     <AppShell>
-      <div className="pt-4 flex flex-col gap-5 max-w-5xl mx-auto w-full pb-20">
-        {/* Header Hero Strip */}
-        <section className="bg-white rounded-xl p-5 border border-slate-200 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="pt-4 sm:pt-6 flex flex-col gap-4 sm:gap-5 max-w-5xl mx-auto w-full stagger-children">
+        {/* Header Strip */}
+        <section className="surface-card p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-200/70 text-[#0b6b4d] flex items-center justify-center shrink-0">
               <Video className="w-5 h-5" />
             </div>
             <div>
-              <div className="flex items-center gap-2">
-                <h1 className="font-bold text-lg text-slate-900">{t('meetings.title')}</h1>
-                <span className="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">
-                  Searchable Memory
-                </span>
-              </div>
-              <p className="text-xs text-slate-500 mt-0.5">
-                {t('meetings.subtitle')}
-              </p>
+              <h1 className="font-bold text-lg sm:text-xl text-slate-900 tracking-[-0.02em]">{t('meetings.title')}</h1>
+              <p className="text-xs text-slate-500 mt-0.5">{t('meetings.subtitle')}</p>
             </div>
           </div>
 
           {canSchedule && (
             <button
               onClick={() => setShowScheduleModal(true)}
-              className="flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-semibold text-xs shadow-xs transition-colors shrink-0"
+              className="self-start sm:self-auto flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#0b6b4d] hover:bg-[#08543c] text-white font-semibold text-xs shadow-2xs transition-colors shrink-0"
             >
               <Plus className="w-4 h-4" />
               <span>{t('meetings.scheduleMeeting')}</span>
@@ -247,12 +240,12 @@ export default function MeetingsPage() {
 
         {/* Tab Strip: Upcoming vs Past vs All */}
         <div className="flex items-center justify-between gap-3 flex-wrap">
-          <div className="flex rounded-lg bg-slate-100 p-0.5 text-xs font-medium">
+          <div className="flex rounded-xl bg-slate-200/60 p-1 text-xs font-medium overflow-x-auto no-scrollbar max-w-full">
             <button
               onClick={() => setTab('upcoming')}
-              className={`px-3 py-1.5 rounded-md transition-all ${
+              className={`px-3 py-1.5 rounded-lg transition-all whitespace-nowrap ${
                 tab === 'upcoming'
-                  ? 'bg-white text-slate-900 shadow-xs font-semibold'
+                  ? 'bg-white text-slate-900 shadow-2xs font-semibold'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
@@ -260,9 +253,9 @@ export default function MeetingsPage() {
             </button>
             <button
               onClick={() => setTab('past')}
-              className={`px-3 py-1.5 rounded-md transition-all ${
+              className={`px-3 py-1.5 rounded-lg transition-all whitespace-nowrap ${
                 tab === 'past'
-                  ? 'bg-white text-slate-900 shadow-xs font-semibold'
+                  ? 'bg-white text-slate-900 shadow-2xs font-semibold'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
@@ -270,9 +263,9 @@ export default function MeetingsPage() {
             </button>
             <button
               onClick={() => setTab('all')}
-              className={`px-3 py-1.5 rounded-md transition-all ${
+              className={`px-3 py-1.5 rounded-lg transition-all whitespace-nowrap tabular-nums ${
                 tab === 'all'
-                  ? 'bg-white text-slate-900 shadow-xs font-semibold'
+                  ? 'bg-white text-slate-900 shadow-2xs font-semibold'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
@@ -280,32 +273,32 @@ export default function MeetingsPage() {
             </button>
           </div>
 
-          <div className="text-xs text-slate-500 font-medium">
-            Showing <span className="text-slate-900 font-semibold">{filteredMeetings.length}</span> meeting{filteredMeetings.length === 1 ? '' : 's'}
+          <div className="text-xs text-slate-500 font-medium tabular-nums">
+            <span className="text-slate-900 font-semibold">{filteredMeetings.length}</span> meeting{filteredMeetings.length === 1 ? '' : 's'}
           </div>
         </div>
 
         {/* Search & Filter Toolbar */}
-        <section className="bg-white rounded-xl p-3.5 border border-slate-200 shadow-xs flex flex-col gap-2.5">
-          <div className="flex flex-col sm:flex-row items-center gap-2.5">
+        <section className="surface-card p-3.5 flex flex-col gap-2.5">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
             <div className="relative flex-1 w-full">
               <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search meetings by title, agenda, topic, or organizer..."
-                className="w-full pl-9 pr-3 py-1.5 text-xs rounded-lg border border-slate-200 focus:outline-none focus:border-emerald-600 bg-white"
+                placeholder="Search meetings by title, agenda, or organizer..."
+                className="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600 bg-white"
               />
             </div>
 
-            <div className="flex items-center gap-2 w-full sm:w-auto overflow-x-auto pb-1 sm:pb-0">
+            <div className="grid grid-cols-2 sm:flex items-center gap-2 w-full sm:w-auto">
               <select
                 value={selectedDepartment}
                 onChange={(e) => setSelectedDepartment(e.target.value)}
-                className="px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 bg-white text-slate-700 font-medium focus:outline-none focus:border-emerald-600 shrink-0"
+                className="px-2.5 py-2 text-xs rounded-xl border border-slate-200 bg-white text-slate-700 font-medium focus:outline-none focus:border-emerald-600 min-w-0"
               >
-                <option value="all">All Departments</option>
+                <option value="all">All units</option>
                 {departments.map((d) => (
                   <option key={d} value={d}>
                     {d}
@@ -316,9 +309,9 @@ export default function MeetingsPage() {
               <select
                 value={selectedType}
                 onChange={(e) => setSelectedType(e.target.value)}
-                className="px-3 py-2 text-xs rounded-xl border border-slate-200 bg-white text-slate-700 font-bold focus:outline-none focus:ring-2 focus:ring-emerald-600 shrink-0"
+                className="px-2.5 py-2 text-xs rounded-xl border border-slate-200 bg-white text-slate-700 font-medium focus:outline-none focus:border-emerald-600 min-w-0"
               >
-                <option value="all">All Meeting Types</option>
+                <option value="all">All types</option>
                 {meetingTypes.map((t) => (
                   <option key={t.value} value={t.value}>
                     {t.label}
@@ -392,7 +385,7 @@ export default function MeetingsPage() {
             )}
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-3.5">
+          <div className="grid grid-cols-1 gap-3 stagger-children">
             {filteredMeetings.map((meet) => {
               const hasRec = meet.recordings && meet.recordings.length > 0;
               const hasTrans = Boolean(meet.transcript) || (meet.transcripts && meet.transcripts.length > 0);
@@ -405,7 +398,7 @@ export default function MeetingsPage() {
               return (
                 <div
                   key={meet.id}
-                  className="bg-white rounded-xl p-4 sm:p-5 border border-slate-200 shadow-xs hover:border-slate-300 transition-colors flex flex-col gap-3.5 group"
+                  className="surface-interactive p-4 sm:p-5 flex flex-col gap-3.5 group"
                 >
                   <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
                     <div className="flex-1">

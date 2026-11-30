@@ -4,31 +4,24 @@ import React, { useState, useMemo } from 'react';
 import AppShell from '@/components/layout/AppShell';
 import { useAuth } from '@/lib/auth-context';
 import { useTranslation } from '@/lib/i18n/context';
-import { getRankLevel, RANK_LEVELS, MemberXp } from '@/types/database.types';
+import { getRankLevel, RANK_LEVELS } from '@/types/database.types';
 import { getSafeAvatar } from '@/lib/constants/avatars';
 import {
   Trophy,
-  Award,
   Medal,
-  Flame,
-  CheckCircle2,
-  Calendar,
-  Filter,
   Sliders,
   ShieldCheck,
   Plus,
   Edit2,
   Info,
-  Clock,
-  Sparkles,
+  X,
 } from 'lucide-react';
 
 export default function RankingPage() {
-  const { t, isRtl } = useTranslation();
+  const { t } = useTranslation();
   const {
     user,
     isAdmin,
-    activeRole,
     members,
     memberXpList,
     xpTransactions,
@@ -41,53 +34,53 @@ export default function RankingPage() {
   const [showAdminModal, setShowAdminModal] = useState(false);
   const [showRulesModal, setShowRulesModal] = useState(false);
 
-  // Manual Adjustment State (Admin)
   const [adjUserId, setAdjUserId] = useState('');
   const [adjPoints, setAdjPoints] = useState('10');
   const [adjReason, setAdjReason] = useState('');
   const [adjStatus, setAdjStatus] = useState<string | null>(null);
 
-  // Calculate scores per member according to selected filter
   const rankedMembers = useMemo(() => {
     let currentMonthStart = '';
     let semesterStart = '';
     if (periodFilter !== 'all') {
       const now = new Date();
       currentMonthStart = new Date(now.getFullYear(), now.getMonth(), 1).toISOString();
-      semesterStart = now.getMonth() >= 8 || now.getMonth() <= 0
-        ? new Date(now.getFullYear(), 8, 1).toISOString()
-        : new Date(now.getFullYear(), 1, 1).toISOString();
+      semesterStart =
+        now.getMonth() >= 8 || now.getMonth() <= 0
+          ? new Date(now.getFullYear(), 8, 1).toISOString()
+          : new Date(now.getFullYear(), 1, 1).toISOString();
     }
-    // Build combined list of all registered members with their profile
-    const scoresMap = new Map<string, {
-      userId: string;
-      fullName: string;
-      avatar: string;
-      studyField: string;
-      studentId: string;
-      totalXp: number;
-      completedTasks: number;
-      lastEarnedAt: string;
-      role: string;
-    }>();
 
-    // 1. Initialize members
+    const scoresMap = new Map<
+      string,
+      {
+        userId: string;
+        fullName: string;
+        avatar: string;
+        studyField: string;
+        studentId: string;
+        totalXp: number;
+        completedTasks: number;
+        lastEarnedAt: string;
+        role: string;
+      }
+    >();
+
     members.forEach((m) => {
       const liveXp = memberXpList.find((x) => x.user_id === m.id);
       scoresMap.set(m.id, {
         userId: m.id,
         fullName: m.full_name,
         avatar: getSafeAvatar(m.avatar_path),
-        studyField: m.study_field || 'General Student',
+        studyField: m.study_field || 'ISIMS Student',
         studentId: m.student_id || 'ISIMS',
-        totalXp: periodFilter === 'all' ? (liveXp?.total_xp || 0) : 0,
-        completedTasks: periodFilter === 'all' ? (liveXp?.completed_tasks_count || 0) : 0,
+        totalXp: periodFilter === 'all' ? liveXp?.total_xp || 0 : 0,
+        completedTasks: periodFilter === 'all' ? liveXp?.completed_tasks_count || 0 : 0,
         lastEarnedAt: liveXp?.updated_at || m.created_at,
-        role: m.roles?.[0]?.display_name || 'MEMBER',
+        role: m.roles?.[0]?.display_name || 'Member',
       });
     });
 
-    // 2. If filtering by Month or Semester, calculate points from transactions in period
     if (periodFilter !== 'all') {
       const filterBoundary = periodFilter === 'month' ? currentMonthStart : semesterStart;
       xpTransactions.forEach((tx) => {
@@ -106,16 +99,10 @@ export default function RankingPage() {
       });
     }
 
-    // Convert map to array and apply deterministic tie-breaking:
-    // 1. Higher XP -> 2. More completed tasks -> 3. Earlier achievement / name
     const list = Array.from(scoresMap.values());
     list.sort((a, b) => {
-      if (b.totalXp !== a.totalXp) {
-        return b.totalXp - a.totalXp;
-      }
-      if (b.completedTasks !== a.completedTasks) {
-        return b.completedTasks - a.completedTasks;
-      }
+      if (b.totalXp !== a.totalXp) return b.totalXp - a.totalXp;
+      if (b.completedTasks !== a.completedTasks) return b.completedTasks - a.completedTasks;
       return a.fullName.localeCompare(b.fullName);
     });
 
@@ -123,9 +110,6 @@ export default function RankingPage() {
   }, [members, memberXpList, xpTransactions, periodFilter]);
 
   const topThree = rankedMembers.slice(0, 3);
-  const remainingMembers = rankedMembers.slice(3);
-
-  // Current user's rank
   const myRankIndex = rankedMembers.findIndex((m) => m.userId === user?.id);
   const myRankData = myRankIndex !== -1 ? rankedMembers[myRankIndex] : null;
   const myRankLevel = myRankData ? getRankLevel(myRankData.totalXp) : RANK_LEVELS[0];
@@ -133,15 +117,15 @@ export default function RankingPage() {
   const handleManualAdjustment = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!adjUserId || !adjPoints || !adjReason) return;
-    setAdjStatus('Applying adjustment...');
+    setAdjStatus('Saving adjustment...');
     const res = await adminAdjustXp(adjUserId, parseInt(adjPoints, 10), adjReason);
     if (res.success) {
-      setAdjStatus('Adjustment applied successfully!');
+      setAdjStatus('Adjustment saved!');
       setTimeout(() => {
         setAdjStatus(null);
         setShowAdminModal(false);
         setAdjReason('');
-      }, 1500);
+      }, 1200);
     } else {
       setAdjStatus(`Error: ${res.error || 'Failed'}`);
     }
@@ -149,77 +133,55 @@ export default function RankingPage() {
 
   return (
     <AppShell>
-      <div className="pt-4 flex flex-col gap-5 max-w-4xl mx-auto w-full pb-20">
-        {/* =========================================================================
-            1. HEADER & PERIOD FILTER STRIP
-        ========================================================================= */}
-        <section className="bg-white rounded-3xl p-5 border border-emerald-900/10 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="pt-4 sm:pt-6 flex flex-col gap-5 max-w-4xl mx-auto w-full stagger-children">
+        {/* Header & Period Switcher */}
+        <section className="surface-card p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-amber-500 to-emerald-600 text-white flex items-center justify-center font-black shadow-sm shrink-0">
-              <Trophy className="w-6 h-6" />
+            <div className="w-11 h-11 rounded-xl bg-amber-50 border border-amber-200/70 text-amber-700 flex items-center justify-center shrink-0">
+              <Trophy className="w-5 h-5" />
             </div>
             <div>
-              <div className="flex items-center gap-2">
-                <h1 className="font-extrabold text-lg text-slate-900">{t('ranking.title')}</h1>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-200">
-                  Verified Points
-                </span>
-              </div>
-              <p className="text-xs text-slate-500 mt-0.5">
-                {t('ranking.subtitle')}
-              </p>
+              <h1 className="font-bold text-lg sm:text-xl text-slate-900 tracking-[-0.02em]">{t('ranking.title')}</h1>
+              <p className="text-xs text-slate-500 mt-0.5">{t('ranking.subtitle')}</p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2 flex-wrap">
-            {/* Period Filters */}
-            <div className="flex items-center bg-slate-100 p-1 rounded-xl">
-              <button
-                onClick={() => setPeriodFilter('all')}
-                className={`px-3 py-1 rounded-lg text-xs font-bold transition-all ${
-                  periodFilter === 'all'
-                    ? 'bg-white text-emerald-900 shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                All Time
-              </button>
-              <button
-                onClick={() => setPeriodFilter('month')}
-                className={`px-3 py-1 rounded-lg text-xs font-bold transition-all ${
-                  periodFilter === 'month'
-                    ? 'bg-white text-emerald-900 shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                This Month
-              </button>
-              <button
-                onClick={() => setPeriodFilter('semester')}
-                className={`px-3 py-1 rounded-lg text-xs font-bold transition-all ${
-                  periodFilter === 'semester'
-                    ? 'bg-white text-emerald-900 shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                Semester
-              </button>
+          <div className="flex items-center justify-between sm:justify-end gap-2 flex-wrap">
+            <div className="flex items-center bg-slate-200/60 p-1 rounded-xl text-xs font-medium">
+              {(
+                [
+                  { key: 'all', label: 'All time' },
+                  { key: 'month', label: 'This month' },
+                  { key: 'semester', label: 'Semester' },
+                ] as const
+              ).map((p) => (
+                <button
+                  key={p.key}
+                  onClick={() => setPeriodFilter(p.key)}
+                  className={`px-3 py-1 rounded-lg transition-all ${
+                    periodFilter === p.key
+                      ? 'bg-white text-slate-900 font-semibold shadow-2xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  {p.label}
+                </button>
+              ))}
             </div>
 
-            {/* Admin Controls */}
             {isAdmin && (
               <div className="flex items-center gap-1.5">
                 <button
                   onClick={() => setShowAdminModal(true)}
-                  className="px-3 py-1.5 rounded-xl bg-emerald-700 text-white text-xs font-bold hover:bg-emerald-800 transition-colors flex items-center gap-1 shadow-xs"
+                  className="px-3 py-1.5 rounded-xl bg-[#0b6b4d] text-white text-xs font-semibold hover:bg-[#08543c] transition-colors flex items-center gap-1"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   <span>Adjust XP</span>
                 </button>
                 <button
                   onClick={() => setShowRulesModal(true)}
-                  className="p-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors"
-                  title="Configure XP Rules"
+                  className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors"
+                  title="XP point rules"
                 >
                   <Sliders className="w-4 h-4" />
                 </button>
@@ -228,135 +190,102 @@ export default function RankingPage() {
           </div>
         </section>
 
-        {/* =========================================================================
-            2. MY CURRENT RANK SPOTLIGHT (For Logged-in Member)
-        ========================================================================= */}
+        {/* Personal Standing Banner */}
         {myRankData && (
-          <section className="bg-gradient-to-r from-emerald-800 via-emerald-700 to-teal-800 rounded-3xl p-4 sm:p-5 text-white shadow-md relative overflow-hidden">
-            <div className="absolute right-0 top-0 bottom-0 w-48 bg-white/5 rounded-full blur-2xl pointer-events-none"></div>
-
-            <div className="flex items-center justify-between gap-4 relative z-10 flex-wrap">
-              <div className="flex items-center gap-3">
-                <div className="w-12 h-12 rounded-2xl bg-white/20 backdrop-blur-md border border-white/30 flex items-center justify-center font-black text-xl text-white shadow-inner">
-                  #{myRankIndex + 1}
-                </div>
-                <div>
-                  <div className="text-xs text-emerald-200 font-semibold uppercase tracking-wider">
-                    My Chapter Standing
-                  </div>
-                  <div className="font-extrabold text-base sm:text-lg leading-tight">
-                    {myRankData.fullName}
-                  </div>
-                  <div className="flex items-center gap-2 mt-1">
-                    <span className="px-2 py-0.5 rounded-full bg-white/20 text-white text-[10px] font-bold border border-white/30">
-                      {myRankLevel.name}
-                    </span>
-                    <span className="text-xs text-emerald-100 font-mono">
-                      {myRankData.completedTasks} verified tasks
-                    </span>
-                  </div>
+          <section className="rounded-2xl bg-[#0b6b4d] p-4 sm:p-5 text-white shadow-sm flex items-center justify-between gap-4 flex-wrap">
+            <div className="flex items-center gap-3.5 min-w-0">
+              <div className="w-11 h-11 rounded-xl bg-white/15 border border-white/20 flex items-center justify-center font-bold text-lg tabular-nums shrink-0">
+                #{myRankIndex + 1}
+              </div>
+              <div className="min-w-0">
+                <div className="text-[11px] text-emerald-100/90 font-medium">Your current standing</div>
+                <div className="font-bold text-base sm:text-lg leading-tight truncate">{myRankData.fullName}</div>
+                <div className="flex items-center gap-2 mt-1 text-xs text-emerald-100/90">
+                  <span className="px-2 py-0.5 rounded-md bg-white/15 text-white text-[10.5px] font-semibold">
+                    {myRankLevel.name}
+                  </span>
+                  <span>·</span>
+                  <span className="tabular-nums">{myRankData.completedTasks} tasks completed</span>
                 </div>
               </div>
+            </div>
 
-              <div className="flex items-center gap-3 bg-white/10 backdrop-blur-md px-4 py-2.5 rounded-2xl border border-white/20">
-                <div className="text-right">
-                  <div className="text-[10px] text-emerald-200 uppercase font-bold tracking-wider">Current Score</div>
-                  <div className="text-2xl font-black text-white leading-none mt-0.5">
-                    {myRankData.totalXp} <span className="text-xs font-bold text-emerald-200">XP</span>
-                  </div>
-                </div>
-                <div className="w-9 h-9 rounded-xl bg-emerald-500/40 flex items-center justify-center text-white">
-                  <Sparkles className="w-5 h-5" />
-                </div>
-              </div>
+            <div className="px-4 py-2.5 rounded-xl bg-black/15 border border-white/15 text-right tabular-nums ml-auto">
+              <div className="text-[10.5px] text-emerald-100/80 font-medium">Total XP</div>
+              <div className="text-xl sm:text-2xl font-bold leading-none mt-0.5">{myRankData.totalXp}</div>
             </div>
           </section>
         )}
 
-        {/* =========================================================================
-            3. PODIUM: TOP 3 MEMBERS HIGHLIGHT
-        ========================================================================= */}
-        <section className="grid grid-cols-1 md:grid-cols-3 gap-3">
-          {topThree.map((member, idx) => {
-            const isFirst = idx === 0;
-            const isSecond = idx === 1;
-            const isThird = idx === 2;
-            const level = getRankLevel(member.totalXp);
+        {/* Top 3 Podium */}
+        {topThree.length > 0 && (
+          <section className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            {topThree.map((member, idx) => {
+              const isFirst = idx === 0;
+              const isSecond = idx === 1;
+              const level = getRankLevel(member.totalXp);
 
-            const badgeBorder = isFirst
-              ? 'border-amber-400 bg-gradient-to-b from-amber-50/60 to-white'
-              : isSecond
-              ? 'border-slate-300 bg-gradient-to-b from-slate-50/60 to-white'
-              : 'border-amber-700/30 bg-gradient-to-b from-orange-50/40 to-white';
+              const cardStyle = isFirst
+                ? 'border-amber-300/90 bg-gradient-to-b from-amber-50/40 to-white'
+                : isSecond
+                ? 'border-slate-300/80 bg-white'
+                : 'border-orange-200/90 bg-white';
 
-            const medalColor = isFirst
-              ? 'bg-amber-400 text-amber-950'
-              : isSecond
-              ? 'bg-slate-300 text-slate-900'
-              : 'bg-amber-700 text-white';
+              const medalStyle = isFirst
+                ? 'bg-amber-100 text-amber-900'
+                : isSecond
+                ? 'bg-slate-200 text-slate-800'
+                : 'bg-orange-100 text-orange-900';
 
-            return (
-              <div
-                key={member.userId}
-                className={`p-5 rounded-3xl border-2 ${badgeBorder} shadow-xs flex flex-col justify-between gap-3 relative overflow-hidden`}
-              >
-                {/* Ribbon Rank Tag */}
-                <div className="flex items-center justify-between">
-                  <div className={`px-2.5 py-1 rounded-xl ${medalColor} font-black text-xs flex items-center gap-1 shadow-xs`}>
-                    <Medal className="w-3.5 h-3.5" />
-                    <span>#{idx + 1} {isFirst ? 'Champion' : isSecond ? 'Runner-Up' : 'Third'}</span>
+              return (
+                <div
+                  key={member.userId}
+                  className={`p-4 sm:p-5 rounded-2xl border ${cardStyle} shadow-2xs flex flex-col justify-between gap-3 card-hover`}
+                >
+                  <div className="flex items-center justify-between">
+                    <span className={`px-2.5 py-1 rounded-lg ${medalStyle} font-bold text-xs inline-flex items-center gap-1 tabular-nums`}>
+                      <Medal className="w-3.5 h-3.5" />
+                      <span>#{idx + 1}</span>
+                    </span>
+                    <span className={`px-2 py-0.5 rounded-md text-[10.5px] font-semibold border ${level.badgeColor}`}>
+                      {level.name}
+                    </span>
                   </div>
-                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${level.badgeColor}`}>
-                    {level.name}
-                  </span>
-                </div>
 
-                {/* Profile Detail */}
-                <div className="flex items-center gap-3 mt-1">
-                  <img
-                    src={member.avatar}
-                    alt={member.fullName}
-                    className="w-12 h-12 rounded-2xl object-cover ring-2 ring-white shadow-xs"
-                  />
-                  <div className="min-w-0 flex-1">
-                    <h3 className="font-extrabold text-sm text-slate-900 truncate">
-                      {member.fullName}
-                    </h3>
-                    <p className="text-[11px] text-slate-500 font-medium truncate mt-0.5">
-                      {member.studyField}
-                    </p>
-                    <div className="text-[10px] text-slate-400 font-mono">{member.studentId}</div>
+                  <div className="flex items-center gap-3">
+                    <img
+                      src={member.avatar}
+                      alt={member.fullName}
+                      className="w-11 h-11 rounded-xl object-cover border border-slate-200 shrink-0"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <h3 className="font-bold text-sm text-slate-900 truncate">{member.fullName}</h3>
+                      <p className="text-[11px] text-slate-500 truncate mt-0.5">{member.studyField}</p>
+                    </div>
                   </div>
-                </div>
 
-                {/* Stats */}
-                <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-xs">
-                  <span className="font-semibold text-slate-600">
-                    {member.completedTasks} Verified Tasks
-                  </span>
-                  <div className="font-black text-base text-emerald-800 font-mono">
-                    {member.totalXp} <span className="text-[10px] text-slate-500 font-sans">XP</span>
+                  <div className="pt-2.5 border-t border-slate-100 flex items-center justify-between text-xs tabular-nums">
+                    <span className="text-slate-500">{member.completedTasks} tasks</span>
+                    <span className="font-bold text-base text-slate-900">
+                      {member.totalXp} <span className="text-[11px] font-medium text-slate-400">XP</span>
+                    </span>
                   </div>
                 </div>
-              </div>
-            );
-          })}
-        </section>
+              );
+            })}
+          </section>
+        )}
 
-        {/* =========================================================================
-            4. CLUB-WIDE ROSTER LEADERBOARD TABLE
-        ========================================================================= */}
-        <section className="bg-white rounded-3xl border border-emerald-900/10 shadow-xs overflow-hidden">
+        {/* Full Leaderboard */}
+        <section className="surface-card overflow-hidden">
           <div className="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <span className="font-extrabold text-sm text-slate-900">Club Standings</span>
-              <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-xs font-mono font-bold">
-                {rankedMembers.length} Members
+              <h2 className="font-bold text-sm text-slate-900">Chapter Standings</h2>
+              <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 text-xs font-semibold tabular-nums">
+                {rankedMembers.length}
               </span>
             </div>
-            <span className="text-[11px] text-slate-400 hidden sm:inline">
-              Tie-breaker: 1. XP • 2. Verified Tasks Count
-            </span>
+            <span className="text-[11px] text-slate-400 hidden sm:inline">Sorted by XP & completed tasks</span>
           </div>
 
           <div className="divide-y divide-slate-100">
@@ -368,48 +297,46 @@ export default function RankingPage() {
                 <div
                   key={member.userId}
                   className={`p-3.5 sm:p-4 flex items-center justify-between gap-3 transition-colors ${
-                    isMe ? 'bg-emerald-50/60' : 'hover:bg-slate-50/80'
+                    isMe ? 'bg-emerald-50/50' : 'hover:bg-slate-50/80'
                   }`}
                 >
                   <div className="flex items-center gap-3 min-w-0">
-                    <span className="w-7 text-center font-black text-xs sm:text-sm text-slate-400 font-mono">
-                      #{idx + 1}
+                    <span className="w-6 text-center font-bold text-xs text-slate-400 tabular-nums shrink-0">
+                      {idx + 1}
                     </span>
 
                     <img
                       src={member.avatar}
                       alt={member.fullName}
-                      className="w-10 h-10 rounded-xl object-cover shrink-0 ring-1 ring-slate-200"
+                      className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl object-cover shrink-0 border border-slate-200"
                     />
 
                     <div className="min-w-0 flex flex-col">
                       <div className="flex items-center gap-1.5 flex-wrap">
-                        <span className="font-bold text-xs sm:text-sm text-slate-900 truncate">
+                        <span className="font-semibold text-xs sm:text-sm text-slate-900 truncate">
                           {member.fullName}
                         </span>
                         {isMe && (
-                          <span className="px-1.5 py-0.2 rounded-md bg-emerald-700 text-white text-[9px] font-bold">
+                          <span className="px-1.5 py-0.2 rounded bg-[#0b6b4d] text-white text-[9.5px] font-semibold">
                             You
                           </span>
                         )}
-                        <span className={`px-2 py-0.2 rounded-full text-[9px] font-bold border ${level.badgeColor}`}>
+                        <span className={`px-1.5 py-0.2 rounded-md text-[10px] font-medium border hidden xs:inline-block sm:inline-block ${level.badgeColor}`}>
                           {level.name}
                         </span>
                       </div>
-                      <div className="flex items-center gap-2 text-[10px] text-slate-500 font-medium mt-0.5 truncate">
-                        <span>{member.studyField}</span>
-                        <span>•</span>
-                        <span className="font-mono">{member.completedTasks} Tasks Done</span>
+                      <div className="flex items-center gap-1.5 text-[11px] text-slate-500 mt-0.5 truncate tabular-nums">
+                        <span className="truncate">{member.studyField}</span>
+                        <span>·</span>
+                        <span className="shrink-0">{member.completedTasks} tasks</span>
                       </div>
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-3 shrink-0">
+                  <div className="flex items-center gap-2.5 shrink-0 tabular-nums">
                     <div className="text-right">
-                      <span className="text-base sm:text-lg font-black text-emerald-800 font-mono">
-                        {member.totalXp}
-                      </span>
-                      <span className="text-[10px] font-bold text-slate-400 block -mt-1">XP</span>
+                      <span className="text-sm sm:text-base font-bold text-slate-900">{member.totalXp}</span>
+                      <span className="text-[10px] font-medium text-slate-400 ml-1">XP</span>
                     </div>
 
                     {isAdmin && (
@@ -418,8 +345,8 @@ export default function RankingPage() {
                           setAdjUserId(member.userId);
                           setShowAdminModal(true);
                         }}
-                        className="p-1 rounded-lg text-slate-400 hover:text-emerald-700 hover:bg-slate-100 transition-colors"
-                        title="Adjust member XP"
+                        className="p-1.5 rounded-lg text-slate-400 hover:text-slate-800 hover:bg-slate-100 transition-colors"
+                        title="Adjust XP"
                       >
                         <Edit2 className="w-3.5 h-3.5" />
                       </button>
@@ -431,28 +358,22 @@ export default function RankingPage() {
           </div>
         </section>
 
-        {/* =========================================================================
-            5. XP LEVEL GUIDE EXPLAINER
-        ========================================================================= */}
-        <section className="bg-emerald-50/60 rounded-3xl p-5 border border-emerald-100 flex flex-col gap-3">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Info className="w-4 h-4 text-emerald-800" />
-              <span className="font-extrabold text-xs text-emerald-950 uppercase tracking-wider">
-                Official ZEC Club XP Ranks
-              </span>
-            </div>
-            <span className="text-[11px] font-semibold text-emerald-700">Deterministic Thresholds</span>
+        {/* Tier Guide */}
+        <section className="surface-card p-4 sm:p-5 flex flex-col gap-3">
+          <div className="flex items-center gap-2">
+            <Info className="w-4 h-4 text-[#0b6b4d]" />
+            <span className="font-bold text-xs text-slate-800">Contribution Tiers</span>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 tabular-nums">
             {RANK_LEVELS.map((lvl) => (
-              <div key={lvl.name} className="p-3 bg-white rounded-2xl border border-emerald-100 text-center shadow-xs">
-                <span className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold border ${lvl.badgeColor}`}>
+              <div key={lvl.name} className="p-3 bg-[#f7f8f6] rounded-xl border border-slate-200/70 text-center">
+                <span className={`inline-block px-2 py-0.5 rounded-md text-[10px] font-semibold border ${lvl.badgeColor}`}>
                   {lvl.name}
                 </span>
-                <div className="font-mono text-xs font-bold text-slate-800 mt-2">
-                  {lvl.minXp} {lvl.maxXp ? `– ${lvl.maxXp}` : '+'} XP
+                <div className="text-xs font-semibold text-slate-700 mt-1.5">
+                  {lvl.minXp}
+                  {lvl.maxXp ? `–${lvl.maxXp}` : '+'} XP
                 </div>
               </div>
             ))}
@@ -460,39 +381,30 @@ export default function RankingPage() {
         </section>
       </div>
 
-      {/* =========================================================================
-          ADMIN MANUAL XP ADJUSTMENT MODAL
-      ========================================================================= */}
+      {/* Admin XP Adjustment Modal */}
       {showAdminModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs">
-          <div className="bg-white rounded-3xl p-6 max-w-md w-full shadow-2xl border border-slate-100 flex flex-col gap-4">
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/40 backdrop-blur-[2px] animate-backdrop">
+          <div className="bg-white rounded-t-3xl sm:rounded-2xl p-5 sm:p-6 max-w-md w-full shadow-2xl border border-slate-200 flex flex-col gap-4 animate-sheet-up sm:animate-modal-pop pb-safe">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <ShieldCheck className="w-5 h-5 text-emerald-700" />
-                <h3 className="font-extrabold text-sm text-slate-900">Admin XP Adjustment</h3>
+                <ShieldCheck className="w-5 h-5 text-[#0b6b4d]" />
+                <h3 className="font-bold text-sm text-slate-900">Adjust Member XP</h3>
               </div>
-              <button
-                onClick={() => setShowAdminModal(false)}
-                className="text-slate-400 hover:text-slate-600 text-xs font-bold"
-              >
-                ✕
+              <button onClick={() => setShowAdminModal(false)} className="w-7 h-7 rounded-full hover:bg-slate-100 flex items-center justify-center text-slate-400">
+                <X className="w-4 h-4" />
               </button>
             </div>
 
-            <p className="text-xs text-slate-500">
-              Manually award or deduct XP points with an auditable reason recorded in the ledger.
-            </p>
-
-            <form onSubmit={handleManualAdjustment} className="flex flex-col gap-3">
+            <form onSubmit={handleManualAdjustment} className="flex flex-col gap-3.5">
               <div>
-                <label className="text-xs font-bold text-slate-700">Member</label>
+                <label className="text-xs font-semibold text-slate-700">Member</label>
                 <select
                   value={adjUserId}
                   onChange={(e) => setAdjUserId(e.target.value)}
                   required
-                  className="w-full mt-1 px-3 py-2 text-xs rounded-xl border border-slate-200"
+                  className="w-full mt-1 px-3 py-2 text-xs rounded-xl border border-slate-200 bg-white"
                 >
-                  <option value="">Select a member...</option>
+                  <option value="">Choose member...</option>
                   {members.map((m) => (
                     <option key={m.id} value={m.id}>
                       {m.full_name} ({m.student_id})
@@ -502,48 +414,46 @@ export default function RankingPage() {
               </div>
 
               <div>
-                <label className="text-xs font-bold text-slate-700">Points (+/-)</label>
+                <label className="text-xs font-semibold text-slate-700">Points (+/-)</label>
                 <input
                   type="number"
                   required
                   value={adjPoints}
                   onChange={(e) => setAdjPoints(e.target.value)}
-                  placeholder="e.g. 15 or -10"
+                  placeholder="15 or -10"
                   className="w-full mt-1 px-3 py-2 text-xs rounded-xl border border-slate-200"
                 />
               </div>
 
               <div>
-                <label className="text-xs font-bold text-slate-700">Auditable Reason</label>
+                <label className="text-xs font-semibold text-slate-700">Reason</label>
                 <textarea
                   required
                   rows={2}
                   value={adjReason}
                   onChange={(e) => setAdjReason(e.target.value)}
-                  placeholder="Reason for adjustment (e.g. Special coordination contribution for EcoHack summit)"
+                  placeholder="e.g. Helped set up amphitheater AV equipment"
                   className="w-full mt-1 px-3 py-2 text-xs rounded-xl border border-slate-200"
                 />
               </div>
 
               {adjStatus && (
-                <div className="p-2.5 rounded-xl bg-emerald-50 text-emerald-900 text-xs font-semibold">
-                  {adjStatus}
-                </div>
+                <div className="p-2.5 rounded-xl bg-emerald-50 text-emerald-900 text-xs font-medium">{adjStatus}</div>
               )}
 
               <div className="flex justify-end gap-2 pt-2">
                 <button
                   type="button"
                   onClick={() => setShowAdminModal(false)}
-                  className="px-3.5 py-2 text-xs font-bold rounded-xl border border-slate-200"
+                  className="px-3.5 py-2 text-xs font-medium rounded-xl border border-slate-200 text-slate-700"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 text-xs font-bold rounded-xl bg-emerald-700 text-white hover:bg-emerald-800"
+                  className="px-4 py-2 text-xs font-semibold rounded-xl bg-[#0b6b4d] text-white hover:bg-[#08543c]"
                 >
-                  Record Adjustment
+                  Save adjustment
                 </button>
               </div>
             </form>
@@ -551,40 +461,31 @@ export default function RankingPage() {
         </div>
       )}
 
-      {/* =========================================================================
-          XP RULES CONFIGURATION MODAL (Admin Only)
-      ========================================================================= */}
+      {/* XP Rules Modal */}
       {showRulesModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs">
-          <div className="bg-white rounded-3xl p-6 max-w-lg w-full shadow-2xl border border-slate-100 flex flex-col gap-4 max-h-[85vh] overflow-y-auto no-scrollbar">
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/40 backdrop-blur-[2px] animate-backdrop">
+          <div className="bg-white rounded-t-3xl sm:rounded-2xl p-5 sm:p-6 max-w-lg w-full shadow-2xl border border-slate-200 flex flex-col gap-4 max-h-[85vh] overflow-y-auto no-scrollbar animate-sheet-up sm:animate-modal-pop pb-safe">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <Sliders className="w-5 h-5 text-emerald-700" />
-                <h3 className="font-extrabold text-sm text-slate-900">XP Rules Configuration</h3>
+                <Sliders className="w-4 h-4 text-[#0b6b4d]" />
+                <h3 className="font-bold text-sm text-slate-900">XP Point Rules</h3>
               </div>
-              <button
-                onClick={() => setShowRulesModal(false)}
-                className="text-slate-400 hover:text-slate-600 text-xs font-bold"
-              >
-                ✕
+              <button onClick={() => setShowRulesModal(false)} className="w-7 h-7 rounded-full hover:bg-slate-100 flex items-center justify-center text-slate-400">
+                <X className="w-4 h-4" />
               </button>
             </div>
 
-            <p className="text-xs text-slate-500">
-              Only authorized administrators can configure XP reward points and verification requirements.
-            </p>
-
-            <div className="flex flex-col gap-3">
+            <div className="flex flex-col gap-2.5">
               {xpRules.map((rule) => (
-                <div key={rule.id} className="p-3.5 bg-slate-50 rounded-2xl border border-slate-200 flex flex-col gap-2">
+                <div key={rule.id} className="p-3.5 bg-[#f7f8f6] rounded-xl border border-slate-200/80 flex flex-col gap-1.5">
                   <div className="flex items-center justify-between">
-                    <span className="font-extrabold text-xs text-slate-900">{rule.action_type}</span>
-                    <span className="text-xs font-black text-emerald-800">{rule.points} XP</span>
+                    <span className="font-semibold text-xs text-slate-900">{rule.action_type}</span>
+                    <span className="text-xs font-bold text-[#0b6b4d] tabular-nums">{rule.points} XP</span>
                   </div>
-                  <p className="text-[11px] text-slate-600">{rule.description}</p>
-                  <div className="flex items-center justify-between pt-2 border-t border-slate-200 text-xs">
-                    <span className="text-[10px] text-slate-500">
-                      Requires verification: <strong className="text-slate-800">{rule.requires_verification ? 'Yes' : 'No'}</strong>
+                  <p className="text-[11px] text-slate-500">{rule.description}</p>
+                  <div className="flex items-center justify-between pt-2 border-t border-slate-200/70 text-[11px]">
+                    <span className="text-slate-500">
+                      Verification required: <strong className="text-slate-700">{rule.requires_verification ? 'Yes' : 'No'}</strong>
                     </span>
                     <button
                       onClick={() => {
@@ -593,9 +494,9 @@ export default function RankingPage() {
                           updateXpRule(rule.id, parseInt(newPts, 10), rule.is_active, rule.requires_verification);
                         }
                       }}
-                      className="text-emerald-700 font-bold hover:underline text-[11px]"
+                      className="text-[#0b6b4d] font-semibold hover:underline"
                     >
-                      Edit Points
+                      Edit points
                     </button>
                   </div>
                 </div>
@@ -605,7 +506,7 @@ export default function RankingPage() {
             <div className="flex justify-end pt-2">
               <button
                 onClick={() => setShowRulesModal(false)}
-                className="px-4 py-2 text-xs font-bold rounded-xl bg-slate-900 text-white"
+                className="px-4 py-2 text-xs font-semibold rounded-xl bg-slate-900 text-white"
               >
                 Done
               </button>

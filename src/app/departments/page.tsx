@@ -368,11 +368,11 @@ export default function DepartmentsPage() {
 
   return (
     <AppShell>
-      <div className="pt-3 sm:pt-4 flex flex-col gap-5 max-w-4xl mx-auto w-full pb-20 px-2 sm:px-4">
+      <div className="pt-4 sm:pt-6 flex flex-col gap-5 max-w-4xl mx-auto w-full stagger-children">
         {/* =========================================================================
             HEADER STRIP: Title + Live Sync Status + Refresh
         ========================================================================= */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white/70 backdrop-blur-md p-4 rounded-3xl border border-emerald-900/10 shadow-xs">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 surface-card p-4 sm:p-5">
           <div className="flex items-center gap-3">
             <span className="p-3 rounded-2xl bg-emerald-100 text-emerald-900 flex items-center justify-center shadow-xs">
               <Layers className="w-5 h-5" />
@@ -455,7 +455,10 @@ export default function DepartmentsPage() {
             DYNAMIC DEPARTMENT SPOTLIGHT (100% Live & Interactive)
         ========================================================================= */}
         {selectedDept && (
-          <section className="rounded-3xl bg-white p-5 sm:p-6 shadow-sm border border-emerald-900/10 flex flex-col gap-5 relative overflow-hidden">
+          <section
+            key={selectedDept.id}
+            className="surface-card p-4 sm:p-6 flex flex-col gap-5 relative overflow-hidden animate-card-rise"
+          >
             {/* Top Badge Strip */}
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">

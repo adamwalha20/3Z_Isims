@@ -140,9 +140,9 @@ export default function NotificationsPage() {
 
   return (
     <AppShell>
-      <div className="max-w-4xl mx-auto px-4 py-8 space-y-6">
+      <div className="pt-4 sm:pt-6 max-w-4xl mx-auto w-full flex flex-col gap-5 stagger-children">
         {/* Header Banner */}
-        <div className="bg-white rounded-3xl p-6 md:p-8 border border-emerald-900/10 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="surface-card p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-4">
             <div className="w-12 h-12 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center justify-center shrink-0">
               <Bell className="w-6 h-6 text-emerald-700" />

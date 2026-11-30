@@ -2,15 +2,13 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/auth-context';
 import { useTranslation } from '@/lib/i18n/context';
 import LanguageSwitcher from '@/components/i18n/LanguageSwitcher';
-import { Lock, Mail, ArrowRight, AlertCircle, Sparkles } from 'lucide-react';
+import { Lock, Mail, ArrowRight, AlertCircle } from 'lucide-react';
 
 export default function LoginPage() {
-  const router = useRouter();
-  const { t, isRtl } = useTranslation();
+  const { t } = useTranslation();
   const { signIn, signInWithGoogle, isLoading } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -35,65 +33,47 @@ export default function LoginPage() {
     const res = await signInWithGoogle();
     setIsGoogleLoading(false);
     if (!res.success) {
-      setErrorMsg(res.error || 'Failed to initialize Google login. Please sign in with your email.');
+      setErrorMsg(res.error || 'Could not start Google sign-in. Please use your email and password.');
     }
   };
 
   return (
-    <div className="min-h-screen flex flex-col justify-center items-center p-4 bg-[#f4f9f6]">
-      <div className="w-full max-w-md flex flex-col gap-4">
-        {/* Language Switcher Bar */}
-        <div className="flex justify-end">
+    <div className="min-h-screen flex flex-col justify-center items-center p-4 sm:p-6 bg-campus-grid">
+      <div className="w-full max-w-[400px] flex flex-col gap-5 animate-page-enter">
+        <div className="flex items-center justify-between">
+          <Link href="/" className="inline-flex items-center gap-2 group">
+            <div className="w-8 h-8 rounded-lg bg-[#0b6b4d] text-white flex items-center justify-center font-bold text-xs shadow-xs transition-transform group-hover:scale-105">
+              3Z
+            </div>
+            <div className="flex flex-col">
+              <span className="font-bold text-sm text-slate-900 tracking-tight leading-none">3ZERO Club</span>
+              <span className="text-[10.5px] text-slate-500 mt-0.5">ISIMS Sfax</span>
+            </div>
+          </Link>
           <LanguageSwitcher variant="header" />
         </div>
 
-        {/* Logo and Brand Title */}
-        <div className="flex flex-col items-center text-center gap-2">
-          <Link href="/" className="group flex flex-col items-center gap-2">
-            <div className="w-14 h-14 rounded-3xl bg-gradient-to-tr from-emerald-800 to-emerald-500 p-0.5 shadow-md flex items-center justify-center group-hover:scale-105 transition-transform">
-              <div className="w-full h-full bg-white rounded-[22px] flex items-center justify-center">
-                <span className="material-symbols-outlined text-[30px] text-emerald-700 font-bold">eco</span>
-              </div>
-            </div>
-            <div>
-              <div className="flex items-center justify-center gap-2">
-                <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight">3ZERO CLUB</h1>
-                <span className="text-xs font-bold uppercase tracking-wider bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full">
-                  ISIMS
-                </span>
-              </div>
-              <p className="text-xs text-slate-500 mt-1">
-                {t('dashboard.tagline')}
-              </p>
-            </div>
-          </Link>
-        </div>
-
-        {/* Login Form Card */}
-        <div className="bg-white rounded-3xl p-6 sm:p-8 shadow-xl border border-emerald-900/10 flex flex-col gap-5">
-          <div className="flex flex-col gap-1">
-            <h2 className="text-lg font-extrabold text-slate-900">{t('auth.welcomeBack')}</h2>
-            <p className="text-xs text-slate-500">
-              {t('auth.loginSubtitle')}
-            </p>
+        <div className="surface-card p-6 sm:p-7 flex flex-col gap-5">
+          <div>
+            <h1 className="text-xl font-bold text-slate-900 tracking-[-0.02em]">{t('auth.welcomeBack')}</h1>
+            <p className="text-xs text-slate-500 mt-1 leading-relaxed">{t('auth.loginSubtitle')}</p>
           </div>
 
           {errorMsg && (
-            <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-start gap-2">
-              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+            <div className="p-3 rounded-xl bg-rose-50 border border-rose-200/80 text-rose-800 text-xs flex items-start gap-2 animate-dropdown">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" />
               <div className="flex flex-col gap-0.5">
-                <span className="font-bold">{t('common.error')}</span>
+                <span className="font-semibold">{t('common.error')}</span>
                 <span>{errorMsg}</span>
               </div>
             </div>
           )}
 
-          {/* Google Sign In Button */}
           <button
             type="button"
             onClick={handleGoogleSignIn}
             disabled={isLoading || isGoogleLoading}
-            className="w-full py-3 px-4 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-bold text-xs active:scale-95 transition-all flex items-center justify-center gap-2.5 shadow-xs disabled:opacity-50"
+            className="w-full py-2.5 px-4 rounded-xl bg-white hover:bg-slate-50 border border-slate-200/90 text-slate-700 font-semibold text-xs transition-all flex items-center justify-center gap-2.5 shadow-2xs disabled:opacity-50"
           >
             <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24">
               <path
@@ -113,78 +93,75 @@ export default function LoginPage() {
                 d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"
               />
             </svg>
-            <span>{isGoogleLoading ? t('common.loading') : 'Google'}</span>
+            <span>{isGoogleLoading ? t('common.loading') : 'Continue with Google'}</span>
           </button>
 
-          {/* Divider */}
           <div className="flex items-center gap-3">
-            <div className="flex-1 h-px bg-slate-200"></div>
-            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">{t('common.or')}</span>
-            <div className="flex-1 h-px bg-slate-200"></div>
+            <div className="flex-1 h-px bg-slate-200/80" />
+            <span className="text-[11px] font-medium text-slate-400">{t('common.or')}</span>
+            <div className="flex-1 h-px bg-slate-200/80" />
           </div>
 
           <form onSubmit={handleSubmit} className="flex flex-col gap-4">
             <div>
-              <label className="text-xs font-bold text-slate-700">{t('auth.email')}</label>
-              <div className="relative mt-1">
+              <label className="text-xs font-semibold text-slate-700">{t('auth.email')}</label>
+              <div className="relative mt-1.5">
                 <input
                   type="email"
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder={t('auth.emailPlaceholder')}
-                  className="w-full ps-9 pe-3 py-2.5 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-600 dir-ltr"
+                  className="w-full ps-9 pe-3 py-2.5 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-[#0b6b4d] transition-all dir-ltr"
                 />
-                <Mail className="w-4 h-4 text-slate-400 absolute start-3 top-3" />
+                <Mail className="w-4 h-4 text-slate-400 absolute start-3 top-1/2 -translate-y-1/2" />
               </div>
             </div>
 
             <div>
               <div className="flex items-center justify-between">
-                <label className="text-xs font-bold text-slate-700">{t('auth.password')}</label>
+                <label className="text-xs font-semibold text-slate-700">{t('auth.password')}</label>
                 <Link
                   href="/forgot-password"
-                  className="text-[11px] font-bold text-emerald-700 hover:underline"
+                  className="text-[11px] font-semibold text-[#0b6b4d] hover:underline"
                 >
                   {t('auth.forgotPassword')}
                 </Link>
               </div>
-              <div className="relative mt-1">
+              <div className="relative mt-1.5">
                 <input
                   type="password"
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="••••••••••••"
-                  className="w-full ps-9 pe-3 py-2.5 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-600 dir-ltr"
+                  placeholder="••••••••"
+                  className="w-full ps-9 pe-3 py-2.5 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-[#0b6b4d] transition-all dir-ltr"
                 />
-                <Lock className="w-4 h-4 text-slate-400 absolute start-3 top-3" />
+                <Lock className="w-4 h-4 text-slate-400 absolute start-3 top-1/2 -translate-y-1/2" />
               </div>
             </div>
 
             <button
               type="submit"
               disabled={isLoading || isGoogleLoading}
-              className="w-full py-3 px-4 rounded-xl bg-emerald-700 text-white font-bold text-xs hover:bg-emerald-800 active:scale-95 transition-all flex items-center justify-center gap-2 shadow-sm disabled:opacity-50"
+              className="w-full py-2.5 px-4 rounded-xl bg-[#0b6b4d] text-white font-semibold text-xs hover:bg-[#08543c] transition-all flex items-center justify-center gap-2 shadow-2xs disabled:opacity-50 mt-0.5"
             >
               <span>{isLoading ? t('auth.signingIn') : t('auth.signInButton')}</span>
               <ArrowRight className="w-4 h-4 rtl:rotate-180" />
             </button>
           </form>
 
-          {/* New Member Registration Link */}
-          <div className="flex items-center justify-center gap-1.5 pt-2 border-t border-slate-100 text-xs text-slate-600">
+          <div className="flex items-center justify-center gap-1.5 pt-3 border-t border-slate-100 text-xs text-slate-600">
             <span>{t('auth.noAccount')}</span>
-            <Link href="/signup" className="font-bold text-emerald-700 hover:underline">
-              {t('auth.signupTitle')}
+            <Link href="/signup" className="font-semibold text-[#0b6b4d] hover:underline">
+              Apply to join
             </Link>
           </div>
         </div>
 
-        {/* Footer */}
-        <div className="text-center text-[11px] text-slate-400">
-          ZERO EXCLUSION CARBON POVERTY • ISIMS University Campus Club
-        </div>
+        <p className="text-center text-[11px] text-slate-400">
+          3ZERO Club · Institut Supérieur d&apos;Informatique et de Multimédia de Sfax
+        </p>
       </div>
     </div>
   );

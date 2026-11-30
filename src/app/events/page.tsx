@@ -543,7 +543,7 @@ export default function EventsPage() {
 
   return (
     <AppShell>
-      <div className="pt-4 flex flex-col gap-4 max-w-4xl mx-auto w-full pb-20">
+      <div className="pt-4 sm:pt-6 flex flex-col gap-4 max-w-4xl mx-auto w-full stagger-children">
         {/* =========================================================================
             1. VIEW SWITCHER & CAMPUS SEMESTER STATUS
         ========================================================================= */}
@@ -769,7 +769,7 @@ export default function EventsPage() {
 
               {monthGridDays.map((cell, idx) => {
                 if (!cell.dayNum || !cell.iso) {
-                  return <div key={`empty-${idx}`} className="min-h-[72px] sm:min-h-[88px] rounded-2xl bg-slate-50/30" />;
+                  return <div key={`empty-${idx}`} className="min-h-[54px] sm:min-h-[88px] rounded-xl sm:rounded-2xl bg-slate-50/40" />;
                 }
 
                 const isSelected = selectedDayIso ? selectedDayIso === cell.iso : selectedIso === cell.iso;
@@ -784,84 +784,92 @@ export default function EventsPage() {
                       if (cell.iso) {
                         const newD = new Date(cell.iso);
                         setSelectedDate(newD);
-                        // Toggle selected day filter
                         setSelectedDayIso((prev) => (prev === cell.iso ? null : cell.iso!));
                       }
                     }}
-                    className={`min-h-[72px] sm:min-h-[88px] p-1.5 rounded-2xl flex flex-col justify-between transition-all border text-left ${
+                    className={`min-h-[54px] sm:min-h-[88px] p-1.5 rounded-xl sm:rounded-2xl flex flex-col items-center sm:items-start justify-between transition-all border text-left tabular-nums ${
                       isSelected
-                        ? 'bg-emerald-800 text-white border-emerald-900 shadow-sm ring-2 ring-emerald-500/30'
+                        ? 'bg-[#0b6b4d] text-white border-[#0b6b4d] shadow-xs ring-2 ring-emerald-500/25'
                         : isToday
                         ? 'bg-emerald-50/90 text-emerald-950 border-emerald-300 font-semibold'
                         : 'bg-white hover:bg-slate-50 text-slate-700 border-slate-100'
                     }`}
                   >
-                    {/* Top Row: Day Number & Today indicator */}
-                    <div className="flex items-center justify-between w-full">
-                      <span className={`text-xs sm:text-sm font-extrabold ${isSelected ? 'text-white' : ''}`}>
+                    {/* Day Number & Desktop Today Pill */}
+                    <div className="flex items-center justify-center sm:justify-between w-full">
+                      <span className={`text-xs sm:text-sm font-bold ${isSelected ? 'text-white' : ''}`}>
                         {cell.dayNum}
                       </span>
                       {isToday && (
-                        <span className={`text-[9px] font-bold px-1.5 py-0.2 rounded-full ${
-                          isSelected ? 'bg-emerald-700 text-emerald-100' : 'bg-emerald-200 text-emerald-900'
-                        }`}>
+                        <span
+                          className={`hidden sm:inline-block text-[9px] font-bold px-1.5 py-0.2 rounded-full ${
+                            isSelected ? 'bg-white/20 text-white' : 'bg-emerald-200/80 text-emerald-900'
+                          }`}
+                        >
                           {t('events.today')}
                         </span>
                       )}
                     </div>
 
-                    {/* Middle: Event Pills/Badges */}
-                    <div className="flex flex-col gap-1 w-full my-1">
-                      {/* Show upcoming sessions first with rich pill badge */}
+                    {/* Desktop Event Pills */}
+                    <div className="hidden sm:flex flex-col gap-1 w-full my-1">
                       {cell.upcomingItems.slice(0, 2).map((it) => (
                         <div
                           key={it.id}
-                          className={`text-[9px] sm:text-[10px] font-bold truncate px-1.5 py-0.5 rounded-md flex items-center gap-1 ${
+                          className={`text-[10px] font-semibold truncate px-1.5 py-0.5 rounded-md flex items-center gap-1 ${
                             isSelected
-                              ? 'bg-emerald-700 text-white'
+                              ? 'bg-white/20 text-white'
                               : it.isMeeting
                               ? 'bg-blue-50 text-blue-800 border border-blue-200/70'
-                              : 'bg-emerald-100 text-emerald-900 border border-emerald-200/70'
+                              : 'bg-emerald-50 text-emerald-900 border border-emerald-200/70'
                           }`}
                           title={`${it.title} (${formatTime(it.starts_at)})`}
                         >
                           {it.isMeeting ? (
                             <Video className="w-2.5 h-2.5 shrink-0" />
                           ) : (
-                            <Sparkles className="w-2.5 h-2.5 shrink-0 text-emerald-600" />
+                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 shrink-0" />
                           )}
                           <span className="truncate">{it.title}</span>
                         </div>
                       ))}
 
-                      {/* If no upcoming sessions, show past session pill in muted tone */}
-                      {cell.upcomingItems.length === 0 && cell.pastItems.slice(0, 1).map((it) => (
-                        <div
-                          key={it.id}
-                          className={`text-[9px] font-medium truncate px-1.5 py-0.5 rounded-md ${
-                            isSelected ? 'bg-emerald-700/60 text-emerald-200' : 'bg-slate-100 text-slate-400 line-through'
-                          }`}
-                          title={`${it.title} (Ended)`}
-                        >
-                          <span className="truncate">{it.title}</span>
-                        </div>
-                      ))}
+                      {cell.upcomingItems.length === 0 &&
+                        cell.pastItems.slice(0, 1).map((it) => (
+                          <div
+                            key={it.id}
+                            className={`text-[9px] font-medium truncate px-1.5 py-0.5 rounded-md ${
+                              isSelected ? 'bg-white/15 text-emerald-100' : 'bg-slate-100 text-slate-400 line-through'
+                            }`}
+                            title={`${it.title} (Ended)`}
+                          >
+                            <span className="truncate">{it.title}</span>
+                          </div>
+                        ))}
 
-                      {/* More sessions indicator */}
                       {totalItems > 2 && (
-                        <span className={`text-[8px] sm:text-[9px] font-bold px-1 ${
-                          isSelected ? 'text-emerald-200' : 'text-slate-400'
-                        }`}>
+                        <span className={`text-[9px] font-semibold px-1 ${isSelected ? 'text-emerald-100' : 'text-slate-400'}`}>
                           {t('events.moreEvents', { count: totalItems - 2 })}
                         </span>
                       )}
                     </div>
 
-                    {/* Bottom Status Dot */}
-                    <div className="flex items-center gap-1">
-                      {hasUpcoming && (
-                        <span className={`w-1.5 h-1.5 rounded-full ${isSelected ? 'bg-emerald-300' : 'bg-emerald-600'}`} />
-                      )}
+                    {/* Mobile & Status Dots */}
+                    <div className="flex items-center justify-center sm:justify-start gap-1 mt-auto">
+                      {cell.items.slice(0, 3).map((it, dotIdx) => (
+                        <span
+                          key={dotIdx}
+                          className={`w-1.5 h-1.5 rounded-full ${
+                            isSelected
+                              ? 'bg-white'
+                              : it.isMeeting
+                              ? 'bg-blue-500'
+                              : hasUpcoming
+                              ? 'bg-emerald-600'
+                              : 'bg-slate-300'
+                          }`}
+                        />
+                      ))}
                     </div>
                   </button>
                 );

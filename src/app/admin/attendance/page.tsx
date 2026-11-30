@@ -487,8 +487,62 @@ export default function BureauAttendanceAnalyticsPage() {
             )}
           </div>
 
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
+          {/* Mobile Card Layout */}
+          <div className="md:hidden flex flex-col gap-2.5">
+            {bureauStats.map((stat) => (
+              <div
+                key={`mob-${stat.position_key}`}
+                className="p-3.5 rounded-xl bg-[#f7f8f6] border border-slate-200/80 flex flex-col gap-2.5"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-bold text-xs text-slate-900">{stat.position_name}</span>
+                  {stat.isVacant ? (
+                    <span className="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-slate-200/70 text-slate-600">
+                      Vacant
+                    </span>
+                  ) : !stat.hasSessions ? (
+                    <span className="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200/70">
+                      Assigned
+                    </span>
+                  ) : stat.attendance_percentage >= 75 ? (
+                    <span className="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-emerald-100 text-emerald-800">
+                      {stat.attendance_percentage}% Present
+                    </span>
+                  ) : (
+                    <span className="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-amber-100 text-amber-800">
+                      {stat.attendance_percentage}% Present
+                    </span>
+                  )}
+                </div>
+
+                <div className="flex items-center justify-between gap-2 text-xs">
+                  {stat.assignedOfficers.length > 0 ? (
+                    <div className="flex items-center gap-2 min-w-0">
+                      <img
+                        src={stat.assignedOfficers[0].avatar}
+                        alt={stat.assignedOfficers[0].name}
+                        className="w-6 h-6 rounded-full object-cover border border-slate-200 shrink-0"
+                      />
+                      <span className="font-medium text-slate-700 truncate">{stat.assignedOfficers[0].name}</span>
+                    </div>
+                  ) : (
+                    <Link href="/admin/roles" className="text-xs font-semibold text-[#0b6b4d] hover:underline">
+                      + Assign officer
+                    </Link>
+                  )}
+
+                  <div className="flex items-center gap-3 text-[11px] tabular-nums shrink-0">
+                    <span className="text-emerald-700 font-semibold">{stat.present_count} on time</span>
+                    <span className="text-amber-600 font-medium">{stat.late_count} late</span>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* Desktop Table Layout */}
+          <div className="hidden md:block overflow-x-auto">
+            <table className="w-full text-left text-xs tabular-nums">
               <thead className="bg-slate-50 text-slate-500 font-bold border-b border-slate-100">
                 <tr>
                   <th className="py-2.5 px-3">Bureau Position</th>

@@ -153,7 +153,7 @@ export default function AttendanceMainPage() {
 
   return (
     <AppShell>
-      <div className="max-w-5xl mx-auto px-4 py-6 space-y-5">
+      <div className="pt-4 sm:pt-6 max-w-5xl mx-auto w-full flex flex-col gap-5 stagger-children">
         {/* Top Hero Banner */}
         <div className="bg-white rounded-xl p-5 border border-slate-200 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="flex items-center gap-3.5">

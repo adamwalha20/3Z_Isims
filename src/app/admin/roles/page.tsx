@@ -112,38 +112,35 @@ export default function AdminRolesPage() {
 
   return (
     <AppShell>
-      <div className="pt-4 flex flex-col gap-5 max-w-5xl mx-auto w-full pb-20">
+      <div className="pt-4 sm:pt-6 flex flex-col gap-5 max-w-5xl mx-auto w-full stagger-children">
         {/* Navigation Back */}
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-2 flex-wrap">
           <Link
             href="/admin"
-            className="flex items-center gap-1.5 text-xs font-bold text-slate-600 hover:text-slate-900 transition-colors"
+            className="flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900 transition-colors"
           >
             <ArrowLeft className="w-4 h-4" />
-            <span>Back to Governance Overview</span>
+            <span>Back to Admin</span>
           </Link>
-          <span className="text-[10px] font-bold uppercase tracking-wider bg-rose-50 text-rose-800 border border-rose-200 px-2.5 py-0.5 rounded-full">
-            Admin Console • Mandate 2025-2026
+          <span className="text-[11px] font-medium bg-slate-100 text-slate-600 px-2.5 py-0.5 rounded-md">
+            2025–2026 Mandate
           </span>
         </div>
 
         {/* Header */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="space-y-1">
-            <div className="flex items-center gap-2">
-              <h1 className="text-xl font-extrabold text-slate-900">Governance, Bureau Mandates & User Roles</h1>
-              <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">
-                Live Supabase Synced
-              </span>
-            </div>
+            <h1 className="text-lg sm:text-xl font-bold text-slate-900 tracking-[-0.02em]">
+              Bureau Mandates & Member Roles
+            </h1>
             <p className="text-xs text-slate-500">
-              As the Club Administrator, assign registered students to official bureau positions and manage member access roles.
+              Assign students to the 12 bureau positions and manage workspace permissions.
             </p>
           </div>
 
           <Link
             href="/admin/audit-logs"
-            className="px-3.5 py-2 rounded-xl bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-bold transition-colors flex items-center gap-1.5 border border-slate-200 self-start md:self-center shadow-xs"
+            className="px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition-colors flex items-center gap-1.5 border border-slate-200 self-start md:self-center shadow-2xs"
           >
             <ShieldAlert className="w-3.5 h-3.5 text-amber-600" />
             <span>Audit Logs & Undo</span>
@@ -153,14 +150,14 @@ export default function AdminRolesPage() {
         {/* Status Toast */}
         {statusMessage && (
           <div
-            className={`p-3 rounded-xl text-xs flex items-center justify-between border ${
+            className={`p-3 rounded-xl text-xs flex items-center justify-between border animate-dropdown ${
               statusMessage.type === 'success'
                 ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
                 : 'bg-rose-50 border-rose-200 text-rose-800'
             }`}
           >
             <div className="flex items-center gap-2">
-              <CheckCircle2 className="w-4 h-4" />
+              <CheckCircle2 className="w-4 h-4 shrink-0" />
               <span className="font-semibold">{statusMessage.text}</span>
             </div>
             <button onClick={() => setStatusMessage(null)} className="p-1 text-slate-400 hover:text-slate-600">
@@ -170,12 +167,12 @@ export default function AdminRolesPage() {
         )}
 
         {/* Tab Switcher */}
-        <div className="flex border-b border-slate-200 gap-6 text-xs font-semibold">
+        <div className="flex border-b border-slate-200 gap-4 sm:gap-6 text-xs font-semibold overflow-x-auto no-scrollbar">
           <button
             onClick={() => setActiveTab('bureau')}
-            className={`pb-2.5 flex items-center gap-2 border-b-2 transition-colors ${
+            className={`pb-2.5 flex items-center gap-2 border-b-2 transition-colors whitespace-nowrap shrink-0 ${
               activeTab === 'bureau'
-                ? 'border-emerald-700 text-emerald-800'
+                ? 'border-[#0b6b4d] text-[#0b6b4d]'
                 : 'border-transparent text-slate-500 hover:text-slate-800'
             }`}
           >
@@ -184,14 +181,14 @@ export default function AdminRolesPage() {
           </button>
           <button
             onClick={() => setActiveTab('users')}
-            className={`pb-2.5 flex items-center gap-2 border-b-2 transition-colors ${
+            className={`pb-2.5 flex items-center gap-2 border-b-2 transition-colors whitespace-nowrap shrink-0 ${
               activeTab === 'users'
-                ? 'border-emerald-700 text-emerald-800'
+                ? 'border-[#0b6b4d] text-[#0b6b4d]'
                 : 'border-transparent text-slate-500 hover:text-slate-800'
             }`}
           >
             <Users className="w-4 h-4" />
-            <span>All Registered Users & Roles ({members.length})</span>
+            <span>All Members ({members.length})</span>
           </button>
         </div>
 

@@ -9,351 +9,201 @@ import {
   Shield,
   Layers,
   FileText,
-  Megaphone,
   Download,
-  CheckCircle,
-  ExternalLink,
   ChevronRight,
   LogOut,
-  SlidersHorizontal,
   Search,
-  Lock,
-  Unlock,
-  Terminal,
+  Calendar,
+  Rocket,
+  QrCode,
+  X,
 } from 'lucide-react';
 import { isSuperAdminEmail } from '@/lib/constants/auth';
 import { getSafeAvatar } from '@/lib/constants/avatars';
 
 export default function MembersDirectoryPage() {
-  const { user, activeRole, setActiveRole, members, departments, documents, auditLogs, signOut } = useAuth();
+  const { user, activeRole, members, departments, documents, signOut } = useAuth();
   const [searchMember, setSearchMember] = useState('');
-  const [selectedDeptFilter, setSelectedDeptFilter] = useState('all');
 
   const activeCount = members.filter((m) => m.membership?.membership_status === 'active').length;
   const pendingCount = members.filter((m) => m.membership?.membership_status === 'pending').length;
 
   const filteredMembers = members.filter((m) => {
-    const matchName = m.full_name.toLowerCase().includes(searchMember.toLowerCase()) ||
-      m.student_id.toLowerCase().includes(searchMember.toLowerCase());
-    return matchName;
+    const q = searchMember.toLowerCase();
+    return (
+      m.full_name.toLowerCase().includes(q) ||
+      (m.student_id && m.student_id.toLowerCase().includes(q)) ||
+      (m.study_field && m.study_field.toLowerCase().includes(q))
+    );
   });
+
+  const quickModules = [
+    {
+      title: 'Departments',
+      sub: `${departments.length || 5} chapter units`,
+      href: '/departments',
+      icon: Layers,
+      tone: 'bg-emerald-50 text-[#0b6b4d] border-emerald-200/70',
+    },
+    {
+      title: 'Projects',
+      sub: 'Student initiatives',
+      href: '/projects',
+      icon: Rocket,
+      tone: 'bg-sky-50 text-sky-800 border-sky-200/70',
+    },
+    {
+      title: 'Events',
+      sub: 'Campus calendar',
+      href: '/events',
+      icon: Calendar,
+      tone: 'bg-amber-50 text-amber-800 border-amber-200/70',
+    },
+    {
+      title: 'Document Vault',
+      sub: `${documents.length} shared files`,
+      href: '/documents',
+      icon: FileText,
+      tone: 'bg-indigo-50 text-indigo-800 border-indigo-200/70',
+    },
+    {
+      title: 'QR Pass',
+      sub: 'Session check-in',
+      href: '/attendance',
+      icon: QrCode,
+      tone: 'bg-teal-50 text-teal-800 border-teal-200/70',
+    },
+    {
+      title: 'My Profile',
+      sub: 'Account & alerts',
+      href: '/profile',
+      icon: Users,
+      tone: 'bg-slate-100 text-slate-700 border-slate-200',
+    },
+  ];
 
   return (
     <AppShell>
-      <div className="pt-4 flex flex-col gap-5 max-w-4xl mx-auto w-full pb-20">
-        {/* =========================================================================
-            1. RICH EMERALD MEMBER BADGE CARD (Stitch Screen 4)
-        ========================================================================= */}
-        <section className="relative overflow-hidden rounded-3xl bg-white shadow-xl shadow-emerald-950/10 border border-emerald-100 flex flex-col">
-          {/* Top Badge Banner */}
-          <div className="relative bg-gradient-to-br from-[#024a29] via-[#056839] to-[#01864b] px-5 py-4 text-white flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-xl bg-white/15 backdrop-blur-md flex items-center justify-center p-1 border border-white/20">
-                <span className="material-symbols-outlined text-[22px] text-emerald-200">energy_savings_leaf</span>
+      <div className="pt-4 sm:pt-6 flex flex-col gap-5 max-w-4xl mx-auto w-full stagger-children">
+        {/* Page Header */}
+        <section className="surface-card p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-center gap-3.5 min-w-0">
+            <img
+              className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl object-cover border border-slate-200 shrink-0"
+              src={getSafeAvatar(user?.avatar_path)}
+              alt={user?.full_name || 'Profile'}
+            />
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <h1 className="font-bold text-lg sm:text-xl text-slate-900 tracking-[-0.02em] truncate">
+                  Members & Directory
+                </h1>
+                <span className="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200/70 text-[11px] font-semibold capitalize">
+                  {activeRole}
+                </span>
               </div>
-              <div>
-                <div className="font-extrabold text-base tracking-tight uppercase">3ZERO CLUB</div>
-                <p className="text-[10px] text-emerald-200 font-bold uppercase tracking-wider">ISIMS SFAX CHAPTER</p>
-              </div>
-            </div>
-            <div className="flex items-center gap-1.5 bg-black/25 backdrop-blur-md px-3 py-1 rounded-full border border-white/15">
-              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-              <span className="text-xs font-bold text-white tracking-wide">VERIFIED PASS</span>
-            </div>
-          </div>
-
-          {/* Member Credentials & Role Info */}
-          <div className="p-5 flex flex-col gap-4">
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex items-center gap-3.5 min-w-0">
-                <div className="relative shrink-0">
-                  <img
-                    className="w-16 h-16 rounded-2xl object-cover ring-2 ring-emerald-500 shadow-md"
-                    src={getSafeAvatar(user?.avatar_path)}
-                    alt={user?.full_name || 'Profile'}
-                  />
-                  <span className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-emerald-600 text-white flex items-center justify-center ring-2 ring-white">
-                    <span className="material-symbols-outlined text-[13px]">verified</span>
-                  </span>
-                </div>
-                <div className="flex flex-col min-w-0">
-                  <h2 className="font-extrabold text-lg sm:text-xl text-slate-900 leading-tight truncate">
-                    {user?.full_name || 'Registered Club Member'}
-                  </h2>
-                  <span className="font-mono text-xs text-slate-500 font-semibold mt-0.5">
-                    {user?.student_id || 'ISIMS Matricule'}
-                  </span>
-                  <span className="text-xs text-slate-600 truncate mt-0.5 font-medium">
-                    {user?.study_field || 'Computer Science & Multimedia'}
-                  </span>
-                </div>
-              </div>
-
-              <div className="px-3 py-1 rounded-full bg-emerald-100 text-emerald-900 text-xs font-extrabold uppercase border border-emerald-200">
-                {activeRole} View
-              </div>
-            </div>
-
-            {/* Badges Row */}
-            <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-              <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-emerald-100/90 text-emerald-900 font-bold text-xs">
-                <span className="material-symbols-outlined text-[14px]">star</span> Lead Innovation
-              </span>
-              <span className="inline-flex items-center px-3 py-1 rounded-full bg-slate-100 text-slate-700 font-bold text-xs">
-                Active 2024-2025
-              </span>
-              <span className="inline-flex items-center px-3 py-1 rounded-full bg-emerald-600 text-white font-bold text-xs shadow-xs">
-                Sfax Central Node
-              </span>
+              <p className="text-xs text-slate-500 mt-0.5 tabular-nums">
+                {activeCount} active members{pendingCount > 0 ? ` · ${pendingCount} pending review` : ''} · ISIMS Sfax
+              </p>
             </div>
           </div>
+
+          <Link
+            href="/profile"
+            className="self-start sm:self-auto px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold transition-colors shrink-0"
+          >
+            Edit my profile
+          </Link>
         </section>
 
-        {/* =========================================================================
-            2. VIBRANT CLUB OPERATIONS GRID (6 Modules)
-        ========================================================================= */}
-        <section className="flex flex-col gap-3">
-          <div className="flex items-center justify-between px-1">
-            <div className="flex items-center gap-1.5">
-              <h2 className="font-extrabold text-base sm:text-lg text-slate-900 tracking-tight">Club Operations</h2>
-              <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
-            </div>
-            <span className="text-xs font-bold text-emerald-700 bg-emerald-100/70 px-2.5 py-0.5 rounded-full">
-              6 modules ready
-            </span>
-          </div>
-
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-            {/* Tile 1: Members */}
-            <a
-              href="#member-directory"
-              className="rounded-3xl bg-white p-4 shadow-sm border border-emerald-900/10 hover:shadow-md hover:border-emerald-300 transition-all flex flex-col justify-between"
-            >
-              <div className="flex items-start justify-between mb-3">
-                <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-emerald-600 to-teal-400 flex items-center justify-center text-white shadow-xs">
-                  <span className="material-symbols-outlined text-[20px]">badge</span>
-                </div>
-                <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-900 text-[10px] font-black">
-                  {members.length} Total
-                </span>
-              </div>
-              <div>
-                <span className="font-extrabold text-sm text-slate-900 block">Members</span>
-                <span className="text-xs text-slate-500 font-medium block mt-0.5">{activeCount} active • {pendingCount} pending</span>
-                <span className="text-[10px] text-emerald-700 font-bold block mt-1">Directory & roles</span>
-              </div>
-            </a>
-
-            {/* Tile 2: Departments */}
-            <Link
-              href="/departments"
-              className="rounded-3xl bg-white p-4 shadow-sm border border-emerald-900/10 hover:shadow-md hover:border-emerald-300 transition-all flex flex-col justify-between"
-            >
-              <div className="flex items-start justify-between mb-3">
-                <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-teal-600 to-cyan-400 flex items-center justify-center text-white shadow-xs">
-                  <span className="material-symbols-outlined text-[20px]">hub</span>
-                </div>
-                <span className="font-mono text-xs font-bold px-2 py-0.5 rounded-full bg-cyan-100 text-cyan-800">
-                  {departments.length || 5} Units
-                </span>
-              </div>
-              <div>
-                <span className="font-extrabold text-sm text-slate-900 block">Departments</span>
-                <span className="text-xs text-slate-500 font-medium block mt-0.5">Training, Comms, HR</span>
-                <span className="text-[10px] text-teal-700 font-bold block mt-1">Teams & task pools</span>
-              </div>
-            </Link>
-
-            {/* Tile 3: Documents */}
-            <Link
-              href="/documents"
-              className="rounded-3xl bg-white p-4 shadow-sm border border-emerald-900/10 hover:shadow-md hover:border-emerald-300 transition-all flex flex-col justify-between"
-            >
-              <div className="flex items-start justify-between mb-3">
-                <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-emerald-700 to-emerald-500 flex items-center justify-center text-white shadow-xs">
-                  <span className="material-symbols-outlined text-[20px]">source</span>
-                </div>
-                <span className="w-6 h-6 rounded-full bg-emerald-50 flex items-center justify-center text-emerald-700">
-                  <Unlock className="w-3.5 h-3.5" />
-                </span>
-              </div>
-              <div>
-                <span className="font-extrabold text-sm text-slate-900 block">Documents</span>
-                <span className="text-xs text-slate-500 font-medium block mt-0.5">Dossiers & memory</span>
-                <span className="text-[10px] text-emerald-700 font-bold block mt-1">Official archives</span>
-              </div>
-            </Link>
-
-            {/* Tile 4: Announcements */}
-            <Link
-              href="/announcements"
-              className="rounded-3xl bg-white p-4 shadow-sm border border-emerald-900/10 hover:shadow-md hover:border-emerald-300 transition-all flex flex-col justify-between"
-            >
-              <div className="flex items-start justify-between mb-3">
-                <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-amber-500 to-rose-400 flex items-center justify-center text-white shadow-xs">
-                  <span className="material-symbols-outlined text-[20px]">campaign</span>
-                </div>
-                <span className="relative flex h-3 w-3">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75"></span>
-                  <span className="relative inline-flex rounded-full h-3 w-3 bg-rose-500"></span>
-                </span>
-              </div>
-              <div>
-                <span className="font-extrabold text-sm text-slate-900 block">Announcements</span>
-                <span className="text-xs text-slate-500 font-medium block mt-0.5">Campus broadcast</span>
-                <span className="text-[10px] text-rose-600 font-bold block mt-1">Pinned feeds</span>
-              </div>
-            </Link>
-
-            {/* Tile 5: Meetings & PV */}
-            <Link
-              href="/meetings"
-              className="rounded-3xl bg-white p-4 shadow-sm border border-emerald-900/10 hover:shadow-md hover:border-emerald-300 transition-all flex flex-col justify-between"
-            >
-              <div className="flex items-start justify-between mb-3">
-                <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-blue-600 to-indigo-400 flex items-center justify-center text-white shadow-xs">
-                  <span className="material-symbols-outlined text-[20px]">event_note</span>
-                </div>
-                <span className="font-mono text-xs font-bold px-2 py-0.5 rounded-full bg-blue-100 text-blue-800">
-                  PV #14
-                </span>
-              </div>
-              <div>
-                <span className="font-extrabold text-sm text-slate-900 block">Meetings & PV</span>
-                <span className="text-xs text-slate-500 font-medium block mt-0.5">Agendas & minutes</span>
-                <span className="text-[10px] text-blue-700 font-bold block mt-1">Decision logs</span>
-              </div>
-            </Link>
-
-            {/* Tile 6: Training & Ideas */}
-            <Link
-              href="/departments"
-              className="rounded-3xl bg-white p-4 shadow-sm border border-emerald-900/10 hover:shadow-md hover:border-emerald-300 transition-all flex flex-col justify-between"
-            >
-              <div className="flex items-start justify-between mb-3">
-                <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-violet-600 to-fuchsia-400 flex items-center justify-center text-white shadow-xs">
-                  <span className="material-symbols-outlined text-[20px]">psychology</span>
-                </div>
-                <span className="px-2 py-0.5 rounded-full bg-violet-100 text-violet-800 text-[10px] font-bold">
-                  Labs
-                </span>
-              </div>
-              <div>
-                <span className="font-extrabold text-sm text-slate-900 block">Training & Ideas</span>
-                <span className="text-xs text-slate-500 font-medium block mt-0.5">Workshops & bank</span>
-                <span className="text-[10px] text-violet-700 font-bold block mt-1">Skill verification</span>
-              </div>
-            </Link>
-          </div>
-        </section>
-
-        {/* =========================================================================
-            3. BUREAU HANDOVER VAULT SECTION
-        ========================================================================= */}
-        <section className="rounded-3xl bg-white p-5 shadow-xs border border-emerald-900/10 flex flex-col gap-3.5">
-          <div className="flex items-start justify-between gap-2">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-9 h-9 rounded-2xl bg-emerald-100 text-emerald-800 flex items-center justify-center shrink-0">
-                <span className="material-symbols-outlined text-[20px]">history_edu</span>
-              </div>
-              <div className="flex flex-col min-w-0">
-                <div className="flex items-center gap-1.5">
-                  <h3 className="font-extrabold text-sm sm:text-base text-slate-900">Bureau Handover Vault</h3>
-                  <span className="px-2 py-0.2 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">
-                    24/25 Mandate
-                  </span>
-                </div>
-                <span className="text-xs text-slate-500 truncate">
-                  Preserves institutional continuity across cohorts
-                </span>
-              </div>
-            </div>
-            <Link href="/documents" className="text-xs text-emerald-700 font-bold hover:underline shrink-0">
-              View All (18)
-            </Link>
-          </div>
-
-          <div className="flex flex-col gap-2">
-            {documents.slice(0, 3).map((doc) => (
-              <div
-                key={doc.id}
-                className="bg-slate-50 rounded-2xl p-3 flex items-center justify-between gap-2 border border-slate-100"
+        {/* Quick Workspace Shortcuts */}
+        <section className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3">
+          {quickModules.map((mod) => {
+            const Icon = mod.icon;
+            return (
+              <Link
+                key={mod.href}
+                href={mod.href}
+                className="surface-interactive p-3.5 sm:p-4 flex flex-col justify-between gap-2.5 group"
               >
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-8 h-8 rounded-xl bg-white flex items-center justify-center text-emerald-700 shadow-xs shrink-0">
-                    <FileText className="w-4 h-4" />
-                  </div>
-                  <div className="flex flex-col min-w-0">
-                    <span className="text-xs font-bold text-slate-900 truncate">{doc.title}</span>
-                    <span className="text-[10px] text-slate-500 truncate">{doc.description}</span>
-                  </div>
+                <div className={`w-9 h-9 rounded-xl border flex items-center justify-center ${mod.tone}`}>
+                  <Icon className="w-4 h-4" />
                 </div>
-                <button
-                  onClick={() => alert(`Downloading authorized file: ${doc.title}`)}
-                  aria-label="Download document"
-                  className="w-8 h-8 rounded-xl bg-white text-slate-600 hover:text-emerald-700 flex items-center justify-center shadow-xs shrink-0"
-                >
-                  <Download className="w-4 h-4" />
-                </button>
-              </div>
-            ))}
-          </div>
+                <div>
+                  <span className="font-bold text-xs sm:text-sm text-slate-900 block group-hover:text-[#0b6b4d] transition-colors">
+                    {mod.title}
+                  </span>
+                  <span className="text-[11px] text-slate-500 block mt-0.5 truncate">{mod.sub}</span>
+                </div>
+              </Link>
+            );
+          })}
         </section>
 
-        {/* =========================================================================
-            4. MEMBER DIRECTORY (Searchable List)
-        ========================================================================= */}
-        <section id="member-directory" className="rounded-3xl bg-white p-5 shadow-xs border border-emerald-900/10 flex flex-col gap-3.5">
-          <div className="flex items-center justify-between">
+        {/* Searchable Student Directory */}
+        <section id="member-directory" className="surface-card p-4 sm:p-5 flex flex-col gap-3.5">
+          <div className="flex items-center justify-between gap-2">
             <div>
-              <h3 className="font-extrabold text-base text-slate-900">Member Directory</h3>
-              <p className="text-xs text-slate-500">Authorized student members of ISIMS Chapter</p>
+              <h2 className="font-bold text-base text-slate-900 tracking-tight">Chapter Roster</h2>
+              <p className="text-xs text-slate-500">Registered students at ISIMS Sfax</p>
             </div>
-            <span className="px-3 py-1 rounded-full bg-emerald-100 text-emerald-900 font-mono text-xs font-bold">
-              {filteredMembers.length} Members
+            <span className="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 tabular-nums text-xs font-semibold">
+              {filteredMembers.length}
             </span>
           </div>
 
-          <div className="flex items-center bg-slate-50 px-3 py-2 rounded-xl border border-slate-200">
+          <div className="flex items-center bg-[#f7f8f6] px-3.5 py-2 rounded-xl border border-slate-200/90 focus-within:bg-white focus-within:border-emerald-600 transition-colors">
             <Search className="w-4 h-4 text-slate-400 shrink-0" />
             <input
               type="text"
               value={searchMember}
               onChange={(e) => setSearchMember(e.target.value)}
-              placeholder="Search member by name or matricule..."
-              className="w-full bg-transparent border-0 p-0 pl-2 focus:outline-none text-xs text-slate-900"
+              placeholder="Search by name, field of study, or student ID..."
+              className="w-full bg-transparent border-0 p-0 pl-2.5 focus:outline-none text-xs text-slate-900 placeholder:text-slate-400"
             />
+            {searchMember && (
+              <button onClick={() => setSearchMember('')} className="text-slate-400 hover:text-slate-600">
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
           </div>
 
-          <div className="flex flex-col gap-2.5">
+          <div className="flex flex-col gap-2">
             {filteredMembers.map((m) => (
               <div
                 key={m.id}
-                className="p-3.5 rounded-2xl bg-white border border-slate-100 flex items-center justify-between gap-3 shadow-xs hover:border-emerald-200 transition-colors"
+                className="p-3 sm:p-3.5 rounded-xl bg-white border border-slate-200/80 flex items-center justify-between gap-3 hover:border-slate-300 transition-colors"
               >
                 <div className="flex items-center gap-3 min-w-0">
                   <img
                     src={getSafeAvatar(m.avatar_path)}
                     alt={m.full_name}
-                    className="w-10 h-10 rounded-full object-cover ring-2 ring-emerald-500 shrink-0"
+                    className="w-10 h-10 rounded-xl object-cover border border-slate-200 shrink-0"
                   />
                   <div className="flex flex-col min-w-0">
-                    <span className="text-xs sm:text-sm font-bold text-slate-900 truncate">{m.full_name}</span>
-                    <span className="font-mono text-[11px] text-slate-500">{m.student_id}</span>
-                    <span className="text-[10px] text-emerald-700 font-semibold truncate">{m.study_field}</span>
+                    <span className="text-xs sm:text-sm font-semibold text-slate-900 truncate">{m.full_name}</span>
+                    <div className="flex items-center gap-1.5 text-[11px] text-slate-500 truncate mt-0.5">
+                      <span className="font-mono">{m.student_id}</span>
+                      {m.study_field && (
+                        <>
+                          <span>·</span>
+                          <span className="truncate">{m.study_field}</span>
+                        </>
+                      )}
+                    </div>
                   </div>
                 </div>
 
                 <div className="flex items-center gap-1.5 shrink-0">
-                  {m.skills.slice(0, 2).map((s, idx) => (
+                  {m.skills?.slice(0, 2).map((s, idx) => (
                     <span
                       key={idx}
-                      className="hidden sm:inline-block px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-[10px] font-semibold"
+                      className="hidden md:inline-block px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 text-[10.5px] font-medium"
                     >
                       {s}
                     </span>
                   ))}
-                  <span className="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-800 text-[10px] font-bold border border-emerald-200">
+                  <span className="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-800 text-[10.5px] font-semibold border border-emerald-200/70">
                     Active
                   </span>
                 </div>
@@ -362,109 +212,93 @@ export default function MembersDirectoryPage() {
           </div>
         </section>
 
-        {/* =========================================================================
-            5. ADMINISTRATION & HR CONTROLS (Audit, Recycle Bin & Permissions)
-        ========================================================================= */}
-        {(isSuperAdminEmail(user?.email) || activeRole === 'admin' || activeRole === 'bureau') && (
-          <section className="rounded-3xl bg-white p-5 shadow-xs border border-emerald-900/10 flex flex-col gap-3">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-2xl bg-emerald-100 text-emerald-800 flex items-center justify-center shrink-0">
-                  <Shield className="w-5 h-5" />
-                </div>
-                <div>
-                  <div className="flex items-center gap-1.5">
-                    <h3 className="font-extrabold text-sm text-slate-900">Governance & HR Authority</h3>
-                    <span className="px-2 py-0.2 rounded-full bg-emerald-100 text-emerald-900 text-[10px] font-bold">
-                      Authorized
-                    </span>
-                  </div>
-                  <span className="text-xs text-slate-500">Member management, audit trails, and recovery tools</span>
-                </div>
+        {/* Recent Handover Files */}
+        {documents.length > 0 && (
+          <section className="surface-card p-4 sm:p-5 flex flex-col gap-3">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <h2 className="font-bold text-sm text-slate-900">Recent Club Documents</h2>
+                <p className="text-xs text-slate-500">Charters, meeting minutes, and handover guides</p>
               </div>
+              <Link href="/documents" className="text-xs text-[#0b6b4d] font-semibold hover:underline shrink-0">
+                Open vault ({documents.length})
+              </Link>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              <Link
-                href="/admin/members"
-                className="flex items-center justify-between p-3.5 bg-slate-50 hover:bg-emerald-50/50 rounded-2xl border border-slate-100 transition-colors"
-              >
-                <div className="flex items-center gap-2.5">
-                  <span className="material-symbols-outlined text-[20px] text-emerald-700">badge</span>
-                  <div className="flex flex-col text-left">
-                    <span className="text-xs font-bold text-slate-900">HR & Member Management</span>
-                    <span className="text-[10px] text-slate-500">Suspension, removal & membership history</span>
+            <div className="flex flex-col gap-2">
+              {documents.slice(0, 3).map((doc) => (
+                <div
+                  key={doc.id}
+                  className="bg-[#f7f8f6] rounded-xl p-3 flex items-center justify-between gap-3 border border-slate-200/70"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-8 h-8 rounded-lg bg-white border border-slate-200/80 flex items-center justify-center text-[#0b6b4d] shrink-0">
+                      <FileText className="w-4 h-4" />
+                    </div>
+                    <div className="flex flex-col min-w-0">
+                      <span className="text-xs font-semibold text-slate-900 truncate">{doc.title}</span>
+                      <span className="text-[11px] text-slate-500 truncate">{doc.description}</span>
+                    </div>
                   </div>
+                  <button
+                    onClick={() => alert(`Downloading file: ${doc.title}`)}
+                    aria-label="Download document"
+                    className="w-8 h-8 rounded-lg bg-white border border-slate-200/80 text-slate-600 hover:text-[#0b6b4d] flex items-center justify-center shrink-0 transition-colors"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                  </button>
                 </div>
-                <ChevronRight className="w-4 h-4 text-slate-400" />
-              </Link>
-
-              <Link
-                href="/admin/audit-logs"
-                className="flex items-center justify-between p-3.5 bg-slate-50 hover:bg-emerald-50/50 rounded-2xl border border-slate-100 transition-colors"
-              >
-                <div className="flex items-center gap-2.5">
-                  <span className="material-symbols-outlined text-[20px] text-emerald-700">history_edu</span>
-                  <div className="flex flex-col text-left">
-                    <span className="text-xs font-bold text-slate-900">Activity & Audit Logs</span>
-                    <span className="text-[10px] text-slate-500">Append-only audit trail & 1-click Undo</span>
-                  </div>
-                </div>
-                <ChevronRight className="w-4 h-4 text-slate-400" />
-              </Link>
-
-              <Link
-                href="/admin/recycle-bin"
-                className="flex items-center justify-between p-3.5 bg-slate-50 hover:bg-rose-50/50 rounded-2xl border border-slate-100 transition-colors"
-              >
-                <div className="flex items-center gap-2.5">
-                  <span className="material-symbols-outlined text-[20px] text-rose-700">delete_sweep</span>
-                  <div className="flex flex-col text-left">
-                    <span className="text-xs font-bold text-slate-900">Administration Recycle Bin</span>
-                    <span className="text-[10px] text-slate-500">Restore soft-deleted events, tasks & records</span>
-                  </div>
-                </div>
-                <ChevronRight className="w-4 h-4 text-slate-400" />
-              </Link>
-
-              <Link
-                href="/admin"
-                className="flex items-center justify-between p-3.5 bg-slate-50 hover:bg-emerald-50/50 rounded-2xl border border-slate-100 transition-colors"
-              >
-                <div className="flex items-center gap-2.5">
-                  <span className="material-symbols-outlined text-[20px] text-emerald-700">security</span>
-                  <div className="flex flex-col text-left">
-                    <span className="text-xs font-bold text-slate-900">Governance & Bureau Mandates</span>
-                    <span className="text-[10px] text-slate-500">Executive hierarchy & role permissions</span>
-                  </div>
-                </div>
-                <ChevronRight className="w-4 h-4 text-slate-400" />
-              </Link>
+              ))}
             </div>
           </section>
         )}
 
-        {/* =========================================================================
-            6. APP METADATA & SIGN OUT
-        ========================================================================= */}
-        <section className="flex flex-col items-center text-center gap-2.5 pt-2 pb-6">
-          <div className="flex flex-col items-center gap-0.5">
-            <span className="text-xs text-slate-500 font-semibold">
-              3ZERO Campus Hub v2.0 • Sfax Chapter
-            </span>
-            <span className="text-[11px] text-slate-400">
-              Cryptographically Signed by ISIMS • CEC V1.8
-            </span>
-          </div>
+        {/* Administration Shortcuts */}
+        {(isSuperAdminEmail(user?.email) || activeRole === 'admin' || activeRole === 'bureau') && (
+          <section className="surface-card p-4 sm:p-5 flex flex-col gap-3">
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
+                <Shield className="w-4 h-4" />
+              </div>
+              <div>
+                <h2 className="font-bold text-sm text-slate-900">Management & Governance</h2>
+                <p className="text-xs text-slate-500">Approvals, role assignments, and audit history</p>
+              </div>
+            </div>
 
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              {[
+                { href: '/admin/members', title: 'Member Approvals', desc: 'Approve, suspend, or review applications' },
+                { href: '/admin/audit-logs', title: 'Activity & Audit Logs', desc: 'Review changes & undo actions' },
+                { href: '/admin/recycle-bin', title: 'Recycle Bin', desc: 'Restore archived items' },
+                { href: '/admin', title: 'Governance Console', desc: 'Bureau mandates & system health' },
+              ].map((link) => (
+                <Link
+                  key={link.href}
+                  href={link.href}
+                  className="flex items-center justify-between p-3 bg-[#f7f8f6] hover:bg-slate-100/80 rounded-xl border border-slate-200/70 transition-colors"
+                >
+                  <div className="min-w-0">
+                    <span className="text-xs font-semibold text-slate-900 block">{link.title}</span>
+                    <span className="text-[11px] text-slate-500 block truncate">{link.desc}</span>
+                  </div>
+                  <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
+                </Link>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* Sign Out */}
+        <div className="flex justify-center pt-1 pb-4">
           <button
             onClick={signOut}
-            className="w-full max-w-xs py-2.5 px-4 rounded-2xl bg-white hover:bg-rose-50 text-rose-600 text-xs font-bold flex items-center justify-center gap-1.5 border border-rose-200 transition-colors shadow-xs"
+            className="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-white hover:bg-rose-50 text-rose-600 text-xs font-semibold flex items-center justify-center gap-2 border border-slate-200 hover:border-rose-200 transition-colors"
           >
             <LogOut className="w-4 h-4" />
-            <span>Sign Out of 3ZERO Workspace</span>
+            <span>Sign out</span>
           </button>
-        </section>
+        </div>
       </div>
     </AppShell>
   );
