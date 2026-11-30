@@ -308,6 +308,14 @@ export default function SessionAttendanceClient({ id: sessionId }: { id: string 
                     </button>
                   )}
 
+                  <Link
+                    href={`/certificates?sessionId=${encodeURIComponent(sessionId)}`}
+                    className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition-colors flex items-center gap-1.5 shadow-xs"
+                  >
+                    <Award className="w-3.5 h-3.5 text-emerald-300" />
+                    <span>Issue Certificates</span>
+                  </Link>
+
                   {session.attendance_status === 'closed' && (
                     <button
                       onClick={() => handleUpdateStatus('finalized')}

@@ -20,6 +20,9 @@ import {
   Calendar,
   Ban,
   RotateCcw,
+  Users,
+  CheckCircle2,
+  Loader2,
 } from 'lucide-react';
 
 interface CertificateRow {
@@ -40,6 +43,21 @@ interface CertificateRow {
   created_at: string;
 }
 
+interface SessionSummary {
+  id: string;
+  title: string;
+  session_type?: string;
+  starts_at?: string;
+  location?: string;
+}
+
+interface SessionAttendee {
+  user_id: string;
+  full_name: string;
+  student_id?: string | null;
+  attendance_status: string;
+}
+
 function generateVerificationCode() {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   let suffix = '';
@@ -47,6 +65,14 @@ function generateVerificationCode() {
     suffix += chars[Math.floor(Math.random() * chars.length)];
   }
   return `3Z-ISIMS-${new Date().getFullYear()}-${suffix}`;
+}
+
+function mapSessionTypeToCategory(sessionType?: string): string {
+  if (!sessionType) return 'workshop';
+  if (sessionType === 'workshop' || sessionType === 'training') return 'workshop';
+  if (sessionType === 'event' || sessionType === 'conference') return 'event';
+  if (sessionType === 'project_meeting') return 'project';
+  return 'workshop';
 }
 
 export default function CertificatesPage() {
@@ -58,10 +84,18 @@ export default function CertificatesPage() {
   const [activeTab, setActiveTab] = useState<'mine' | 'all'>('mine');
   const [searchQuery, setSearchQuery] = useState('');
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
+  const [successBanner, setSuccessBanner] = useState('');
+
+  // Physical sessions for auto-batch issuance
+  const [sessions, setSessions] = useState<SessionSummary[]>([]);
+  const [selectedSessionId, setSelectedSessionId] = useState('');
+  const [sessionAttendees, setSessionAttendees] = useState<SessionAttendee[]>([]);
+  const [selectedAttendeeIds, setSelectedAttendeeIds] = useState<string[]>([]);
+  const [isLoadingAttendees, setIsLoadingAttendees] = useState(false);
 
   // Issue Modal State
   const [showIssueModal, setShowIssueModal] = useState(false);
-  const [recipientMode, setRecipientMode] = useState<'member' | 'custom'>('member');
+  const [recipientMode, setRecipientMode] = useState<'session' | 'member' | 'custom'>('session');
   const [recipientId, setRecipientId] = useState('');
   const [customRecipientName, setCustomRecipientName] = useState('');
   const [customStudentId, setCustomStudentId] = useState('');
@@ -109,9 +143,103 @@ export default function CertificatesPage() {
     }
   };
 
+  const fetchSessionsList = async () => {
+    try {
+      const res = await fetch('/api/attendance/sessions');
+      const data = await res.json();
+      if (res.ok && data.success && Array.isArray(data.sessions)) {
+        setSessions(data.sessions);
+      }
+    } catch {
+      // Ignore if offline
+    }
+  };
+
   useEffect(() => {
     fetchCertificates();
+    fetchSessionsList();
+
+    // Auto-open batch modal if navigated from /attendance/sessions/[id]?sessionId=...
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      const preselectedSession = params.get('sessionId');
+      if (preselectedSession) {
+        setRecipientMode('session');
+        setSelectedSessionId(preselectedSession);
+        setShowIssueModal(true);
+      }
+    }
   }, []);
+
+  // Load checked-in attendees whenever a session is selected
+  useEffect(() => {
+    if (!selectedSessionId || recipientMode !== 'session') {
+      setSessionAttendees([]);
+      setSelectedAttendeeIds([]);
+      return;
+    }
+
+    let cancelled = false;
+    const loadSessionAttendees = async () => {
+      setIsLoadingAttendees(true);
+      try {
+        const res = await fetch(`/api/attendance/sessions?sessionId=${encodeURIComponent(selectedSessionId)}`);
+        const data = await res.json();
+        if (cancelled) return;
+
+        if (res.ok && data.success && data.session) {
+          const sess = data.session;
+          setTitle(sess.title || '');
+          setCategory(mapSessionTypeToCategory(sess.session_type));
+          if (sess.starts_at) {
+            setIssuedDate(String(sess.starts_at).slice(0, 10));
+          }
+
+          const records = Array.isArray(sess.attendance_records) ? sess.attendance_records : [];
+          const attended: SessionAttendee[] = records
+            .filter((r: any) => r.attendance_status === 'present' || r.attendance_status === 'late')
+            .map((r: any) => ({
+              user_id: r.user_id || r.member?.id,
+              full_name: r.member?.full_name || 'Club Member',
+              student_id: r.member?.student_id || null,
+              attendance_status: r.attendance_status,
+            }))
+            .filter((a: SessionAttendee) => Boolean(a.user_id));
+
+          // Deduplicate by user_id
+          const uniqueMap = new Map<string, SessionAttendee>();
+          attended.forEach((a) => {
+            if (!uniqueMap.has(a.user_id)) uniqueMap.set(a.user_id, a);
+          });
+          const uniqueList = Array.from(uniqueMap.values());
+          setSessionAttendees(uniqueList);
+          setSelectedAttendeeIds(uniqueList.map((a) => a.user_id));
+        }
+      } catch {
+        if (!cancelled) {
+          setSessionAttendees([]);
+          setSelectedAttendeeIds([]);
+        }
+      } finally {
+        if (!cancelled) setIsLoadingAttendees(false);
+      }
+    };
+
+    loadSessionAttendees();
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedSessionId, recipientMode]);
+
+  const alreadyIssuedRecipientIds = useMemo(() => {
+    const cleanTitle = title.trim().toLowerCase();
+    if (!cleanTitle) return new Set<string>();
+    return new Set(
+      certificates
+        .filter((c) => c.status === 'active' && c.title.trim().toLowerCase() === cleanTitle && c.recipient_id)
+        .map((c) => c.recipient_id as string)
+    );
+  }, [certificates, title]);
 
   const myCertificates = useMemo(() => {
     if (!user) return [];
@@ -143,18 +271,16 @@ export default function CertificatesPage() {
     setTimeout(() => setCopiedCode(null), 2000);
   };
 
+  const toggleAttendeeSelection = (userId: string) => {
+    setSelectedAttendeeIds((prev) =>
+      prev.includes(userId) ? prev.filter((id) => id !== userId) : [...prev, userId]
+    );
+  };
+
   const handleIssueCertificate = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormError('');
 
-    const selectedMember = members.find((m) => m.id === recipientId);
-    const finalRecipientName = recipientMode === 'member' ? selectedMember?.full_name || '' : customRecipientName.trim();
-    const finalStudentId = recipientMode === 'member' ? selectedMember?.student_id || '' : customStudentId.trim();
-
-    if (!finalRecipientName) {
-      setFormError('Please select a club member or enter the recipient name.');
-      return;
-    }
     if (!title.trim()) {
       setFormError('Please enter the workshop, event, or project title.');
       return;
@@ -168,46 +294,100 @@ export default function CertificatesPage() {
       return;
     }
 
-    setIsSubmitting(true);
-    try {
-      const supabase = createClient();
-      if (!supabase) {
-        setFormError('Database connection unavailable.');
+    const supabase = createClient();
+    if (!supabase) {
+      setFormError('Database connection unavailable.');
+      return;
+    }
+
+    // Build rows to insert (1 row for single mode, N personalized rows for session batch mode)
+    let rowsToInsert: Array<Record<string, any>> = [];
+
+    if (recipientMode === 'session') {
+      if (!selectedSessionId) {
+        setFormError('Please select a physical session first.');
         return;
       }
-      const verificationCode = generateVerificationCode();
+      const chosen = sessionAttendees.filter(
+        (a) => selectedAttendeeIds.includes(a.user_id) && !alreadyIssuedRecipientIds.has(a.user_id)
+      );
+      if (chosen.length === 0) {
+        setFormError(
+          sessionAttendees.length === 0
+            ? 'No checked-in attendees found for this session yet.'
+            : 'All selected attendees already have a verified certificate for this session.'
+        );
+        return;
+      }
 
-      const { data, error } = await supabase
-        .from('certificates')
-        .insert({
-          verification_code: verificationCode,
+      rowsToInsert = chosen.map((att) => ({
+        verification_code: generateVerificationCode(),
+        recipient_id: att.user_id,
+        recipient_name: att.full_name,
+        recipient_student_id: att.student_id || null,
+        title: title.trim(),
+        category,
+        description: description.trim() || null,
+        issued_date: issuedDate || new Date().toISOString().split('T')[0],
+        presenter_id: user?.id || null,
+        presenter_name: presenterName.trim(),
+        presenter_role: presenterRole.trim() || 'Session Presenter',
+        presenter_signature_data: signatureData,
+        status: 'active',
+      }));
+    } else {
+      const selectedMember = members.find((m) => m.id === recipientId);
+      const finalRecipientName =
+        recipientMode === 'member' ? selectedMember?.full_name || '' : customRecipientName.trim();
+      const finalStudentId =
+        recipientMode === 'member' ? selectedMember?.student_id || '' : customStudentId.trim();
+
+      if (!finalRecipientName) {
+        setFormError('Please select a club member or enter the recipient name.');
+        return;
+      }
+
+      rowsToInsert = [
+        {
+          verification_code: generateVerificationCode(),
           recipient_id: recipientMode === 'member' ? selectedMember?.id || null : null,
           recipient_name: finalRecipientName,
           recipient_student_id: finalStudentId || null,
           title: title.trim(),
           category,
           description: description.trim() || null,
-          issued_date: issuedDate,
+          issued_date: issuedDate || new Date().toISOString().split('T')[0],
           presenter_id: user?.id || null,
           presenter_name: presenterName.trim(),
           presenter_role: presenterRole.trim() || 'Session Presenter',
           presenter_signature_data: signatureData,
           status: 'active',
-        })
-        .select('*')
-        .single();
+        },
+      ];
+    }
+
+    setIsSubmitting(true);
+    try {
+      const { data, error } = await supabase.from('certificates').insert(rowsToInsert).select('*');
 
       if (error) {
-        setFormError(error.message || 'Could not save certificate.');
-      } else if (data) {
-        setCertificates((prev) => [data as CertificateRow, ...prev]);
+        setFormError(error.message || 'Could not save certificate(s).');
+      } else if (data && data.length > 0) {
+        setCertificates((prev) => [...(data as CertificateRow[]), ...prev]);
         setShowIssueModal(false);
         setTitle('');
         setDescription('');
         setRecipientId('');
         setCustomRecipientName('');
         setCustomStudentId('');
+        setSelectedSessionId('');
         setActiveTab('all');
+        setSuccessBanner(
+          data.length > 1
+            ? `${data.length} personalized verified certificates were generated automatically for all session attendees!`
+            : `Verified certificate issued for ${data[0].recipient_name}!`
+        );
+        setTimeout(() => setSuccessBanner(''), 5000);
       }
     } catch (err: any) {
       setFormError(err?.message || 'Unexpected error issuing certificate.');
@@ -226,6 +406,10 @@ export default function CertificatesPage() {
     }
   };
 
+  const eligibleBatchCount = sessionAttendees.filter(
+    (a) => selectedAttendeeIds.includes(a.user_id) && !alreadyIssuedRecipientIds.has(a.user_id)
+  ).length;
+
   return (
     <AppShell>
       <div className="pt-4 sm:pt-6 flex flex-col gap-5">
@@ -237,7 +421,7 @@ export default function CertificatesPage() {
               <span>Verified Certificates</span>
             </h1>
             <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
-              Official PDF credentials with presenter signature & QR verification for CV & LinkedIn
+              Auto-generate personalized PDF credentials for all session attendees with presenter signature & QR verification
             </p>
           </div>
 
@@ -250,9 +434,16 @@ export default function CertificatesPage() {
             className="self-start sm:self-auto px-4 py-2.5 rounded-xl bg-[#0b6b4d] hover:bg-[#08543c] text-white font-semibold text-xs flex items-center gap-1.5 transition-all shadow-xs"
           >
             <PenTool className="w-3.5 h-3.5" />
-            <span>Issue & Sign Certificate</span>
+            <span>Issue & Sign Certificates</span>
           </button>
         </header>
+
+        {successBanner && (
+          <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs font-semibold flex items-center gap-2 animate-dropdown">
+            <CheckCircle2 className="w-4 h-4 text-[#0b6b4d] shrink-0" />
+            <span>{successBanner}</span>
+          </div>
+        )}
 
         {/* Tabs + Search */}
         <div className="surface-card p-3 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -304,7 +495,7 @@ export default function CertificatesPage() {
             <div>
               <h3 className="text-sm font-bold text-slate-900">No certificates yet</h3>
               <p className="text-xs text-slate-500 mt-1 max-w-sm">
-                Presenters can sign and issue verified PDF certificates right after a workshop, event, or project milestone.
+                Select a session to automatically generate personalized certificates for every checked-in attendee with one signature.
               </p>
             </div>
             <button
@@ -313,7 +504,7 @@ export default function CertificatesPage() {
               className="mt-1 px-4 py-2 rounded-xl bg-[#0b6b4d] hover:bg-[#08543c] text-white text-xs font-semibold flex items-center gap-1.5"
             >
               <Plus className="w-3.5 h-3.5" />
-              <span>Issue first certificate</span>
+              <span>Issue certificates</span>
             </button>
           </div>
         ) : (
@@ -445,8 +636,8 @@ export default function CertificatesPage() {
         onClose={() => setShowIssueModal(false)}
         maxWidth="2xl"
         icon={<Award className="w-4 h-4" />}
-        title="Issue & Sign Verified Certificate"
-        subtitle="The presenter signs directly below — embedded in the official PDF with QR verification"
+        title="Issue & Sign Verified Certificates"
+        subtitle="Sign once — automatically personalize PDFs for all session attendees or a single member"
         footer={
           <>
             <button
@@ -459,10 +650,14 @@ export default function CertificatesPage() {
             <button
               type="submit"
               form="issue-certificate-form"
-              disabled={isSubmitting}
+              disabled={isSubmitting || (recipientMode === 'session' && eligibleBatchCount === 0)}
               className="px-5 py-2 rounded-xl bg-[#0b6b4d] hover:bg-[#08543c] text-white text-xs font-semibold shadow-xs disabled:opacity-50"
             >
-              {isSubmitting ? 'Generating...' : 'Issue Verified Certificate'}
+              {isSubmitting
+                ? 'Generating...'
+                : recipientMode === 'session'
+                  ? `Issue to All Attendees (${eligibleBatchCount})`
+                  : 'Issue Verified Certificate'}
             </button>
           </>
         }
@@ -474,33 +669,132 @@ export default function CertificatesPage() {
             </div>
           )}
 
-          {/* Recipient Toggle */}
-          <div className="flex flex-col gap-2">
-            <div className="flex items-center justify-between">
-              <label className="text-xs font-semibold text-slate-700">Recipient *</label>
-              <div className="inline-flex bg-slate-100 p-0.5 rounded-lg text-[11px] font-semibold">
+          {/* Recipient Mode Switcher */}
+          <div className="flex flex-col gap-2.5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <label className="text-xs font-semibold text-slate-700">Recipients *</label>
+              <div className="inline-flex bg-slate-100 p-0.5 rounded-xl text-[11px] font-semibold self-start sm:self-auto">
+                <button
+                  type="button"
+                  onClick={() => setRecipientMode('session')}
+                  className={`px-2.5 py-1.5 rounded-lg flex items-center gap-1 transition-all ${
+                    recipientMode === 'session' ? 'bg-white text-emerald-900 shadow-2xs' : 'text-slate-500'
+                  }`}
+                >
+                  <Users className="w-3 h-3" />
+                  <span>Session Attendees (Auto)</span>
+                </button>
                 <button
                   type="button"
                   onClick={() => setRecipientMode('member')}
-                  className={`px-2.5 py-1 rounded-md ${
+                  className={`px-2.5 py-1.5 rounded-lg transition-all ${
                     recipientMode === 'member' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-500'
                   }`}
                 >
-                  Club Member
+                  Single Member
                 </button>
                 <button
                   type="button"
                   onClick={() => setRecipientMode('custom')}
-                  className={`px-2.5 py-1 rounded-md ${
+                  className={`px-2.5 py-1.5 rounded-lg transition-all ${
                     recipientMode === 'custom' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-500'
                   }`}
                 >
-                  Guest / Custom
+                  Guest
                 </button>
               </div>
             </div>
 
-            {recipientMode === 'member' ? (
+            {recipientMode === 'session' ? (
+              <div className="flex flex-col gap-2.5">
+                <select
+                  value={selectedSessionId}
+                  onChange={(e) => setSelectedSessionId(e.target.value)}
+                  required
+                  className="w-full px-3.5 py-2.5 text-xs rounded-xl border border-slate-200 bg-white focus:outline-none focus:border-emerald-600"
+                >
+                  <option value="">Choose a physical session to auto-load attendees...</option>
+                  {sessions.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.title} {s.starts_at ? `(${String(s.starts_at).slice(0, 10)})` : ''}
+                    </option>
+                  ))}
+                </select>
+
+                {selectedSessionId && (
+                  <div className="p-3.5 rounded-xl bg-[#f7f8f6] border border-slate-200/80 flex flex-col gap-2">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-semibold text-slate-800 flex items-center gap-1.5">
+                        <Users className="w-3.5 h-3.5 text-[#0b6b4d]" />
+                        <span>Checked-In Attendees ({sessionAttendees.length})</span>
+                      </span>
+                      {sessionAttendees.length > 0 && (
+                        <span className="text-[11px] font-semibold text-[#0b6b4d]">
+                          {eligibleBatchCount} personalized PDFs ready
+                        </span>
+                      )}
+                    </div>
+
+                    {isLoadingAttendees ? (
+                      <div className="py-3 flex items-center justify-center gap-2 text-xs text-slate-400">
+                        <Loader2 className="w-4 h-4 animate-spin text-[#0b6b4d]" />
+                        <span>Loading checked-in attendees...</span>
+                      </div>
+                    ) : sessionAttendees.length === 0 ? (
+                      <p className="text-[11.5px] text-slate-500 py-1">
+                        No members have checked in (Present / Late) for this session yet.
+                      </p>
+                    ) : (
+                      <div className="max-h-36 overflow-y-auto modal-scroll flex flex-col gap-1.5 pr-1">
+                        {sessionAttendees.map((att) => {
+                          const alreadyIssued = alreadyIssuedRecipientIds.has(att.user_id);
+                          const isChecked = selectedAttendeeIds.includes(att.user_id) && !alreadyIssued;
+                          return (
+                            <label
+                              key={att.user_id}
+                              className={`flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg border text-xs transition-colors ${
+                                alreadyIssued
+                                  ? 'bg-slate-100/80 border-slate-200 text-slate-400 cursor-not-allowed'
+                                  : isChecked
+                                    ? 'bg-white border-emerald-200 text-slate-800 cursor-pointer'
+                                    : 'bg-white/60 border-slate-200/70 text-slate-500 cursor-pointer'
+                              }`}
+                            >
+                              <div className="flex items-center gap-2 min-w-0">
+                                <input
+                                  type="checkbox"
+                                  disabled={alreadyIssued}
+                                  checked={isChecked}
+                                  onChange={() => toggleAttendeeSelection(att.user_id)}
+                                  className="rounded text-[#0b6b4d] focus:ring-emerald-600"
+                                />
+                                <span className="font-semibold truncate">{att.full_name}</span>
+                                {att.student_id && (
+                                  <span className="font-mono text-[10.5px] text-slate-400 hidden sm:inline">
+                                    {att.student_id}
+                                  </span>
+                                )}
+                              </div>
+                              <span
+                                className={`text-[10px] font-semibold px-2 py-0.5 rounded-full capitalize shrink-0 ${
+                                  alreadyIssued
+                                    ? 'bg-slate-200 text-slate-500'
+                                    : att.attendance_status === 'present'
+                                      ? 'bg-emerald-50 text-emerald-700'
+                                      : 'bg-amber-50 text-amber-800'
+                                }`}
+                              >
+                                {alreadyIssued ? 'Already Issued' : att.attendance_status}
+                              </span>
+                            </label>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            ) : recipientMode === 'member' ? (
               <select
                 value={recipientId}
                 onChange={(e) => setRecipientId(e.target.value)}
