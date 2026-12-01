@@ -120,17 +120,46 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ success: false, error: insErr.message }, { status: 500 });
       }
 
-      // 5. Ensure member has 'bureau' role in user_roles
-      const { data: bRole } = await db
-        .from('roles')
-        .select('id')
-        .eq('key', 'bureau')
-        .maybeSingle();
+      // 5. Promote newly assigned officer to 'bureau' role (preserving 'admin' if they are an admin)
+      const [{ data: allRoles }, { data: targetProfile }, { data: targetCurrentRoles }] = await Promise.all([
+        db.from('roles').select('id, key'),
+        db.from('profiles').select('email').eq('id', targetUserId).maybeSingle(),
+        db.from('user_roles').select('role_id, roles(key)').eq('user_id', targetUserId),
+      ]);
 
-      if (bRole) {
-        await db.from('user_roles').upsert({
+      const bureauRole = (allRoles || []).find((r: any) => r.key === 'bureau');
+      const targetIsAdmin =
+        isSuperAdminEmail(targetProfile?.email) ||
+        (targetCurrentRoles || []).some((r: any) => r.roles?.key === 'admin');
+
+      if (bureauRole && !targetIsAdmin) {
+        await db.from('user_roles').delete().eq('user_id', targetUserId);
+        await db.from('user_roles').insert({
           user_id: targetUserId,
-          role_id: bRole.id,
+          role_id: bureauRole.id,
+        });
+      }
+    }
+
+    // 5b. If a previous officer was reassigned/vacated and holds no other bureau positions, downgrade them back to 'member'
+    if (prevUserId && prevUserId !== targetUserId) {
+      const [{ data: remainingPositions }, { data: prevProfile }, { data: prevRoles }, { data: memberRole }] =
+        await Promise.all([
+          db.from('user_bureau_positions').select('id').eq('user_id', prevUserId),
+          db.from('profiles').select('email').eq('id', prevUserId).maybeSingle(),
+          db.from('user_roles').select('role_id, roles(key)').eq('user_id', prevUserId),
+          db.from('roles').select('id').eq('key', 'member').maybeSingle(),
+        ]);
+
+      const prevIsAdmin =
+        isSuperAdminEmail(prevProfile?.email) ||
+        (prevRoles || []).some((r: any) => r.roles?.key === 'admin');
+
+      if ((!remainingPositions || remainingPositions.length === 0) && !prevIsAdmin && memberRole) {
+        await db.from('user_roles').delete().eq('user_id', prevUserId);
+        await db.from('user_roles').insert({
+          user_id: prevUserId,
+          role_id: memberRole.id,
         });
       }
     }

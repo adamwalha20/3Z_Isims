@@ -454,7 +454,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           id, key, display_name, description, order_index,
           user_bureau_positions (
             user_id,
-            profiles!user_bureau_positions_user_id_fkey ( id, full_name, avatar_path, student_id )
+            profiles!user_bureau_positions_user_id_fkey ( id, full_name, email, avatar_path, student_id )
           )
         `).order('order_index', { ascending: true }),
         supabase.from('tasks').select(`
@@ -492,9 +492,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       ]);
 
       if (allProfiles && allProfiles.length > 0) {
+        const rolePriority: Record<string, number> = { admin: 3, bureau: 2, lead: 1, member: 0 };
         const formatted: Profile[] = allProfiles.map((p) => {
-          const userRole = allRoles?.find((r) => r.user_id === p.id);
-          const rKey = (userRole?.roles as any)?.key || 'member';
+          const matchingRoles = (allRoles || []).filter((r) => r.user_id === p.id);
+          const bestRole = matchingRoles.sort(
+            (a: any, b: any) =>
+              (rolePriority[b?.roles?.key || 'member'] ?? 0) - (rolePriority[a?.roles?.key || 'member'] ?? 0)
+          )[0];
+          const rKey = (bestRole?.roles as any)?.key || 'member';
           const mem = allMemberships?.find((m) => m.user_id === p.id);
           return {
             ...p,
@@ -523,7 +528,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             member_name: assignedProfile?.full_name || 'Unassigned',
             avatar: getSafeAvatar(assignedProfile?.avatar_path),
             department: bp.display_name,
-            email: assignedProfile ? `${assignedProfile.full_name.toLowerCase().replace(/\s+/g, '.')}@isims.tn` : 'bureau@isims.tn',
+            email: assignedProfile?.email || 'No officer assigned',
           };
         });
         setBureauMembers(mappedBureau);
@@ -2488,33 +2493,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return { success: false, error: apiData?.error || 'Failed to update bureau assignment' };
       }
 
-      // Server assignment succeeded! Update local state and return success
-        setBureauMembers((prev) =>
-          prev.map((bm) =>
-            bm.position_key === positionKey
-              ? {
-                  ...bm,
-                  member_name: finalName,
-                  avatar: finalAvatar,
-                }
-              : bm
-          )
-        );
+      // Server assignment succeeded! Update local state immediately and re-sync from Supabase
+      setBureauMembers((prev) =>
+        prev.map((bm) =>
+          bm.position_key === positionKey
+            ? {
+                ...bm,
+                member_name: finalName,
+                avatar: finalAvatar,
+                email: matchedMember?.email || (finalName === 'Unassigned' ? 'No officer assigned' : bm.email),
+              }
+            : bm
+        )
+      );
 
-        if (finalUserId) {
-          setMembers((prev) =>
-            prev.map((m) =>
-              m.id === finalUserId
-                ? {
-                    ...m,
-                    roles: [{ id: 'role-bureau', key: 'bureau', display_name: 'Bureau Officer' }],
-                  }
-                : m
-            )
-          );
-        }
-
-        return { success: true };
+      await loadUserData();
+      return { success: true };
     } catch (apiErr) {
       console.warn('Admin API route unavailable, proceeding with direct client:', apiErr);
     }

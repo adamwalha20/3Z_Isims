@@ -18,6 +18,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     isAuthenticated,
     isApproved,
     isAdmin,
+    isLoading,
     needsOnboarding,
     activeRole,
     setActiveRole,
@@ -27,7 +28,21 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     user,
   } = useAuth();
 
-  // If user is authenticated but pending approval, display approval notice gate
+  // Wait for auth & membership verification before showing any access gate (prevents flash on refresh)
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-[#f7f8f6] flex items-center justify-center p-4">
+        <div className="flex flex-col items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-[#0b6b4d] text-white flex items-center justify-center font-bold text-sm shadow-sm animate-pulse">
+            3Z
+          </div>
+          <p className="text-xs font-medium text-slate-500">Loading workspace...</p>
+        </div>
+      </div>
+    );
+  }
+
+  // Only show onboarding or approval/suspension gate once auth & membership status are confirmed
   if (isAuthenticated && !isApproved && !isAdmin) {
     if (needsOnboarding) {
       return (
