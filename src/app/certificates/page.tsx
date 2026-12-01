@@ -135,6 +135,12 @@ export default function CertificatesPage() {
   }, []);
 
   useEffect(() => {
+    if (!isBureauOrAdmin && activeTab === 'all') {
+      setActiveTab('mine');
+    }
+  }, [isBureauOrAdmin, activeTab]);
+
+  useEffect(() => {
     if (user) {
       setPresenterName((prev) => prev || user.full_name || '');
       const defaultRole =
@@ -302,6 +308,11 @@ export default function CertificatesPage() {
     e.preventDefault();
     setFormError('');
 
+    if (!isBureauOrAdmin) {
+      setFormError('Only bureau officers and administrators can issue and sign certificates.');
+      return;
+    }
+
     if (!title.trim()) {
       setFormError('Please enter the workshop, event, or project title.');
       return;
@@ -449,6 +460,7 @@ export default function CertificatesPage() {
   };
 
   const handleToggleStatus = async (cert: CertificateRow) => {
+    if (!isBureauOrAdmin) return;
     const nextStatus = cert.status === 'active' ? 'revoked' : 'active';
     const supabase = createClient();
     if (!supabase) return;
@@ -477,17 +489,19 @@ export default function CertificatesPage() {
             </p>
           </div>
 
-          <button
-            type="button"
-            onClick={() => {
-              setFormError('');
-              setShowIssueModal(true);
-            }}
-            className="self-start sm:self-auto px-4 py-2.5 rounded-xl bg-[#0b6b4d] hover:bg-[#08543c] text-white font-semibold text-xs flex items-center gap-1.5 transition-all shadow-xs"
-          >
-            <PenTool className="w-3.5 h-3.5" />
-            <span>Issue & Sign Certificates</span>
-          </button>
+          {isBureauOrAdmin && (
+            <button
+              type="button"
+              onClick={() => {
+                setFormError('');
+                setShowIssueModal(true);
+              }}
+              className="self-start sm:self-auto px-4 py-2.5 rounded-xl bg-[#0b6b4d] hover:bg-[#08543c] text-white font-semibold text-xs flex items-center gap-1.5 transition-all shadow-xs"
+            >
+              <PenTool className="w-3.5 h-3.5" />
+              <span>Issue & Sign Certificates</span>
+            </button>
+          )}
         </header>
 
         {successBanner && (
@@ -509,15 +523,17 @@ export default function CertificatesPage() {
             >
               My Certificates ({myCertificates.length})
             </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('all')}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-                activeTab === 'all' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-500 hover:text-slate-800'
-              }`}
-            >
-              All Issued ({certificates.length})
-            </button>
+            {isBureauOrAdmin && (
+              <button
+                type="button"
+                onClick={() => setActiveTab('all')}
+                className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+                  activeTab === 'all' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-500 hover:text-slate-800'
+                }`}
+              >
+                All Issued ({certificates.length})
+              </button>
+            )}
           </div>
 
           <div className="relative flex-1 sm:max-w-xs">
@@ -547,17 +563,21 @@ export default function CertificatesPage() {
             <div>
               <h3 className="text-sm font-bold text-slate-900">No certificates yet</h3>
               <p className="text-xs text-slate-500 mt-1 max-w-sm">
-                Select a session to automatically generate personalized certificates for every checked-in attendee with one signature.
+                {isBureauOrAdmin
+                  ? 'Select a session to automatically generate personalized certificates for every checked-in attendee with one signature.'
+                  : 'Your verified PDF certificates will appear here automatically once issued after workshops, events, or projects.'}
               </p>
             </div>
-            <button
-              type="button"
-              onClick={() => setShowIssueModal(true)}
-              className="mt-1 px-4 py-2 rounded-xl bg-[#0b6b4d] hover:bg-[#08543c] text-white text-xs font-semibold flex items-center gap-1.5"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>Issue certificates</span>
-            </button>
+            {isBureauOrAdmin && (
+              <button
+                type="button"
+                onClick={() => setShowIssueModal(true)}
+                className="mt-1 px-4 py-2 rounded-xl bg-[#0b6b4d] hover:bg-[#08543c] text-white text-xs font-semibold flex items-center gap-1.5"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Issue certificates</span>
+              </button>
+            )}
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -678,7 +698,7 @@ export default function CertificatesPage() {
                       </>
                     )}
 
-                    {(isBureauOrAdmin || cert.presenter_id === user?.id) && (
+                    {isBureauOrAdmin && (
                       <button
                         type="button"
                         onClick={() => handleToggleStatus(cert)}
@@ -698,7 +718,7 @@ export default function CertificatesPage() {
 
       {/* Issue & Sign Certificate Modal */}
       <Modal
-        isOpen={showIssueModal}
+        isOpen={Boolean(showIssueModal && isBureauOrAdmin)}
         onClose={() => setShowIssueModal(false)}
         maxWidth="2xl"
         icon={<Award className="w-4 h-4" />}

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { sendTransactionalEmail } from '@/lib/email/resend-service';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
 import { createClient } from '@/lib/supabase/server';
+import { isSuperAdminEmail } from '@/lib/constants/auth';
 
 interface CertNotifyItem {
   verification_code: string;
@@ -40,6 +41,14 @@ export async function POST(req: NextRequest) {
     } = await supabaseAuth.auth.getUser();
     if (!user) {
       return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
+    }
+
+    const { data: isAuth } = await supabaseAuth.rpc('is_bureau_or_admin', { user_uuid: user.id });
+    if (!isAuth && !isSuperAdminEmail(user.email)) {
+      return NextResponse.json(
+        { success: false, error: 'Forbidden: Only bureau officers and administrators can dispatch certificates.' },
+        { status: 403 }
+      );
     }
 
     const body = await req.json();
