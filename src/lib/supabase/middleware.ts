@@ -35,15 +35,26 @@ export async function updateSession(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
-  // If user is not signed in and path is protected, redirect to login
-  const isAuthRoute =
-    request.nextUrl.pathname.startsWith('/login') ||
-    request.nextUrl.pathname.startsWith('/signup') ||
-    request.nextUrl.pathname.startsWith('/forgot-password') ||
-    request.nextUrl.pathname.startsWith('/reset-password') ||
-    request.nextUrl.pathname.startsWith('/auth');
+  const pathname = request.nextUrl.pathname;
 
-  if (!user && !isAuthRoute) {
+  // Publicly accessible routes (auth pages, public certificate verification, public guest event registration, PWA assets, cron/webhooks)
+  const isPublicRoute =
+    pathname.startsWith('/login') ||
+    pathname.startsWith('/signup') ||
+    pathname.startsWith('/forgot-password') ||
+    pathname.startsWith('/reset-password') ||
+    pathname.startsWith('/auth') ||
+    pathname.startsWith('/verify') ||
+    pathname === '/manifest.json' ||
+    pathname === '/sw.js' ||
+    pathname.startsWith('/icons/') ||
+    /^\/events\/[^/]+\/register(\/|$)/.test(pathname) ||
+    /^\/api\/events\/[^/]+\/guest-register(\/|$)/.test(pathname) ||
+    /^\/api\/certificates\/[^/]+\/pdf(\/|$)/.test(pathname) ||
+    pathname.startsWith('/api/cron/') ||
+    pathname.startsWith('/api/webhooks/');
+
+  if (!user && !isPublicRoute) {
     // When live credentials exist, redirect unauthenticated users
     const url = request.nextUrl.clone();
     url.pathname = '/login';

@@ -229,11 +229,12 @@ export default function AttendanceScannerPage() {
     lastScanTimeRef.current = now;
     setLastScannedPayload(decodedText);
 
+    const isGuestTicket = decodedText.trim().startsWith('3Z_GUEST:');
     const activeSessionId = selectedSessionIdRef.current || selectedSessionId;
     const activeSession = selectedSessionRef.current || selectedSession;
 
-    // Guard 1: Verify a session is selected
-    if (!activeSessionId || !activeSession) {
+    // Guard 1: Verify a session is selected (not required for Event Guest QR Tickets)
+    if (!isGuestTicket && (!activeSessionId || !activeSession)) {
       setScanResult({
         success: false,
         alreadyRegistered: false,
@@ -245,8 +246,8 @@ export default function AttendanceScannerPage() {
       return;
     }
 
-    // Guard 2: Verify session attendance is currently open
-    if (activeSession.attendance_status !== 'open') {
+    // Guard 2: Verify session attendance is currently open (not required for Event Guest QR Tickets)
+    if (!isGuestTicket && activeSession && activeSession.attendance_status !== 'open') {
       setScanResult({
         success: false,
         alreadyRegistered: false,

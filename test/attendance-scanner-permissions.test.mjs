@@ -35,10 +35,16 @@ test('ZEC Smart QR Attendance — Scanner Role & Position Permissions', async (t
 
   await t.test('4. Club Administrator CAN access attendance scanner', () => {
     const allowedByEmail = canAccessAttendanceScanner({
-      activeRole: 'member',
+      activeRole: 'admin',
       userEmail: 'adamwalha20@gmail.com',
     });
     assert.equal(allowedByEmail, true);
+
+    const simulatedMemberHidden = canAccessAttendanceScanner({
+      activeRole: 'member',
+      userEmail: 'adamwalha20@gmail.com',
+    });
+    assert.equal(simulatedMemberHidden, false);
 
     const allowedByRole = canAccessAttendanceScanner({
       activeRole: 'admin',

@@ -220,7 +220,7 @@ export default function CertificatesPage() {
           const attended: SessionAttendee[] = records
             .filter((r: any) => r.attendance_status === 'present' || r.attendance_status === 'late')
             .map((r: any) => ({
-              user_id: r.user_id || r.member?.id,
+              user_id: r.member_id || r.user_id || r.member?.id,
               full_name: r.member?.full_name || 'Club Member',
               student_id: r.member?.student_id || null,
               attendance_status: r.attendance_status,
