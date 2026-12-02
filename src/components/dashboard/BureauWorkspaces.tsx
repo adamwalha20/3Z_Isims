@@ -85,7 +85,7 @@ export function BureauPositionSelector() {
 // ==============================================================================
 
 export function VicePresidentCockpit() {
-  const { tasks, decisions, addDecision, bureauMembers } = useAuth();
+  const { tasks, decisions, addDecision, updateDecisionStatus, bureauMembers } = useAuth();
   const [showCoordModal, setShowCoordModal] = useState(false);
   const [decTitle, setDecTitle] = useState('');
   const [decDetails, setDecDetails] = useState('');
@@ -134,13 +134,21 @@ export function VicePresidentCockpit() {
           </div>
         </div>
 
-        <button
-          onClick={() => setShowCoordModal(true)}
-          className="self-start sm:self-auto px-3 py-1.5 rounded-xl bg-[#0b6b4d] hover:bg-[#08543c] text-white text-xs font-semibold flex items-center gap-1.5 transition-colors"
-        >
-          <Plus className="w-3.5 h-3.5" />
-          <span>Add follow-up</span>
-        </button>
+        <div className="flex items-center gap-2 flex-wrap">
+          <Link
+            href="/attendance/scanner"
+            className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold transition-colors"
+          >
+            QR Scanner
+          </Link>
+          <button
+            onClick={() => setShowCoordModal(true)}
+            className="self-start sm:self-auto px-3 py-1.5 rounded-xl bg-[#0b6b4d] hover:bg-[#08543c] text-white text-xs font-semibold flex items-center gap-1.5 transition-colors"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>Add follow-up</span>
+          </button>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -185,13 +193,24 @@ export function VicePresidentCockpit() {
                   <span className="text-xs font-semibold text-slate-900 truncate">{dec.title}</span>
                   <span className="text-[11px] text-slate-500 line-clamp-1">{dec.details}</span>
                 </div>
-                <span
-                  className={`px-2 py-0.5 rounded-md text-[10px] font-medium capitalize shrink-0 ${
-                    dec.status === 'adopted' ? 'bg-emerald-50 text-emerald-800' : 'bg-amber-50 text-amber-800'
-                  }`}
-                >
-                  {dec.status.replace('_', ' ')}
-                </span>
+                <div className="flex flex-col items-end gap-1.5 shrink-0">
+                  <span
+                    className={`px-2 py-0.5 rounded-md text-[10px] font-medium capitalize shrink-0 ${
+                      dec.status === 'adopted' ? 'bg-emerald-50 text-emerald-800' : 'bg-amber-50 text-amber-800'
+                    }`}
+                  >
+                    {dec.status.replace('_', ' ')}
+                  </span>
+                  {dec.status !== 'adopted' && (
+                    <button
+                      type="button"
+                      onClick={() => updateDecisionStatus(dec.id, 'adopted')}
+                      className="text-[10.5px] font-semibold text-[#0b6b4d] hover:underline"
+                    >
+                      Mark adopted
+                    </button>
+                  )}
+                </div>
               </div>
             ))}
           </div>
@@ -540,10 +559,11 @@ export function TreasurerCockpit() {
 // ==============================================================================
 
 export function HrManagerCockpit() {
-  const { recruitmentApps, updateApplicationStatus, members, bureauMembers } = useAuth();
+  const { recruitmentApps, updateApplicationStatus, members, approveMembership, bureauMembers } = useAuth();
   const hrMember = bureauMembers.find((bm) => bm.position_key === 'hr_manager')?.member_name || 'Unassigned';
   const isVacant = hrMember === 'Unassigned';
-  const pendingCount = members.filter((m) => m.membership?.membership_status === 'pending').length;
+  const pendingMembers = members.filter((m) => m.membership?.membership_status === 'pending');
+  const pendingCount = pendingMembers.length;
 
   return (
     <div className="surface-card p-4 sm:p-5 flex flex-col gap-4">
@@ -583,6 +603,34 @@ export function HrManagerCockpit() {
           </Link>
         </div>
       </div>
+
+      {pendingMembers.length > 0 && (
+        <div className="flex flex-col gap-2">
+          <span className="text-xs font-semibold text-slate-700">Pending Member Verifications ({pendingMembers.length})</span>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            {pendingMembers.slice(0, 4).map((m) => (
+              <div
+                key={m.id}
+                className="p-3 bg-amber-50/60 rounded-xl border border-amber-200/80 flex items-center justify-between gap-2"
+              >
+                <div className="min-w-0">
+                  <span className="font-semibold text-xs text-slate-900 block truncate">{m.full_name}</span>
+                  <span className="text-[11px] text-slate-500 block truncate">
+                    {m.student_id || 'Pending ID'} · {m.study_field || 'ISIMS'}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => approveMembership(m.id)}
+                  className="px-2.5 py-1.5 rounded-lg bg-[#0b6b4d] hover:bg-[#08543c] text-white font-semibold text-[11px] shrink-0"
+                >
+                  Approve
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {recruitmentApps.length > 0 && (
         <div className="flex flex-col gap-2">
@@ -645,21 +693,25 @@ export function MarketingCockpit() {
   const { campaigns, addCampaign, updateCampaignStatus, bureauMembers } = useAuth();
   const [showNewCamp, setShowNewCamp] = useState(false);
   const [title, setTitle] = useState('');
-  const [platform] = useState<any>('instagram');
+  const [platform, setPlatform] = useState<any>('instagram');
+  const [captionDraft, setCaptionDraft] = useState('');
+  const [plannedDate, setPlannedDate] = useState('');
 
   const mktgMember = bureauMembers.find((bm) => bm.position_key === 'marketing_design_manager')?.member_name || 'Unassigned';
   const isVacant = mktgMember === 'Unassigned';
 
   const handleAdd = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!title) return;
+    if (!title.trim()) return;
     addCampaign({
-      title,
+      title: title.trim(),
       platform,
+      caption_draft: captionDraft.trim() || undefined,
       status: 'in_production',
-      planned_date: new Date().toISOString().split('T')[0],
+      planned_date: plannedDate || new Date().toISOString().split('T')[0],
     });
     setTitle('');
+    setCaptionDraft('');
     setShowNewCamp(false);
   };
 
@@ -695,26 +747,59 @@ export function MarketingCockpit() {
       </div>
 
       {showNewCamp && (
-        <form onSubmit={handleAdd} className="p-3.5 bg-[#f7f8f6] rounded-xl border border-slate-200 flex flex-col sm:flex-row gap-2 animate-dropdown">
-          <input
-            type="text"
-            required
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            placeholder="Campaign title (e.g. Green Tech Workshop Poster)"
-            className="flex-1 px-3 py-2 text-xs rounded-lg bg-white border border-slate-200 focus:outline-none focus:border-emerald-600"
-          />
+        <form onSubmit={handleAdd} className="p-3.5 bg-[#f7f8f6] rounded-xl border border-slate-200 flex flex-col gap-2.5 animate-dropdown">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <input
+              type="text"
+              required
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="Campaign title (e.g. Green Tech Workshop Poster)"
+              className="sm:col-span-2 px-3 py-2 text-xs rounded-lg bg-white border border-slate-200 focus:outline-none focus:border-emerald-600"
+            />
+            <select
+              value={platform}
+              onChange={(e) => setPlatform(e.target.value)}
+              className="px-3 py-2 text-xs rounded-lg bg-white border border-slate-200 focus:outline-none focus:border-emerald-600"
+            >
+              <option value="instagram">Instagram</option>
+              <option value="facebook">Facebook</option>
+              <option value="linkedin">LinkedIn</option>
+              <option value="tiktok">TikTok</option>
+              <option value="campus_poster">Campus Poster</option>
+            </select>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <input
+              type="text"
+              value={captionDraft}
+              onChange={(e) => setCaptionDraft(e.target.value)}
+              placeholder="Caption draft / design brief (optional)"
+              className="sm:col-span-2 px-3 py-2 text-xs rounded-lg bg-white border border-slate-200 focus:outline-none focus:border-emerald-600"
+            />
+            <input
+              type="date"
+              value={plannedDate}
+              onChange={(e) => setPlannedDate(e.target.value)}
+              className="px-3 py-2 text-xs rounded-lg bg-white border border-slate-200 focus:outline-none focus:border-emerald-600"
+            />
+          </div>
           <div className="flex items-center gap-2 justify-end">
             <button type="button" onClick={() => setShowNewCamp(false)} className="px-3 py-1.5 text-xs text-slate-500">
               Cancel
             </button>
             <button type="submit" className="px-3.5 py-1.5 bg-[#0b6b4d] text-white text-xs font-semibold rounded-lg">
-              Add
+              Save campaign
             </button>
           </div>
         </form>
       )}
 
+      {campaigns.length === 0 ? (
+        <div className="p-6 rounded-xl bg-[#f7f8f6] border border-dashed border-slate-200 text-center text-xs text-slate-500">
+          No active campaigns yet. Click <strong>New campaign</strong> to plan your next post or campus poster.
+        </div>
+      ) : (
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
         {campaigns.map((camp) => (
           <div
@@ -754,6 +839,7 @@ export function MarketingCockpit() {
           </div>
         ))}
       </div>
+      )}
     </div>
   );
 }
@@ -763,31 +849,122 @@ export function MarketingCockpit() {
 // ==============================================================================
 
 export function SustainableCampusCockpit() {
-  const { initiatives, updateInitiativeProgress, bureauMembers } = useAuth();
+  const { initiatives, addInitiative, updateInitiativeProgress, bureauMembers } = useAuth();
+  const [showNewInit, setShowNewInit] = useState(false);
+  const [initTitle, setInitTitle] = useState('');
+  const [initCategory, setInitCategory] = useState<any>('recycling');
+  const [initTarget, setInitTarget] = useState('100');
+  const [initUnit, setInitUnit] = useState('kg');
+
   const sustMember = bureauMembers.find((bm) => bm.position_key === 'sustainable_campus_manager')?.member_name || 'Unassigned';
   const isVacant = sustMember === 'Unassigned';
 
+  const handleCreateInitiative = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!initTitle.trim()) return;
+    addInitiative({
+      title: initTitle.trim(),
+      category: initCategory,
+      status: 'active',
+      target_metric: Math.max(1, parseFloat(initTarget) || 100),
+      current_metric: 0,
+      metric_unit: initUnit.trim() || 'units',
+    });
+    setInitTitle('');
+    setInitTarget('100');
+    setShowNewInit(false);
+  };
+
   return (
     <div className="surface-card p-4 sm:p-5 flex flex-col gap-4">
-      <div className="flex items-center gap-3 pb-3.5 border-b border-slate-100">
-        <div className="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-200/70 text-[#0b6b4d] flex items-center justify-center shrink-0">
-          <span className="material-symbols-outlined text-[20px]">eco</span>
-        </div>
-        <div>
-          <div className="flex items-center gap-2 flex-wrap">
-            <h2 className="font-bold text-sm text-slate-900">Sustainable Campus Initiatives</h2>
-            <span
-              className={`px-2 py-0.5 rounded-md text-[10.5px] font-medium ${
-                isVacant ? 'bg-slate-100 text-slate-500' : 'bg-emerald-50 text-emerald-800'
-              }`}
-            >
-              {sustMember}
-            </span>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3.5 border-b border-slate-100">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-200/70 text-[#0b6b4d] flex items-center justify-center shrink-0">
+            <span className="material-symbols-outlined text-[20px]">eco</span>
           </div>
-          <p className="text-xs text-slate-500 mt-0.5">Campus recycling, tree planting & energy tracking</p>
+          <div>
+            <div className="flex items-center gap-2 flex-wrap">
+              <h2 className="font-bold text-sm text-slate-900">Sustainable Campus Initiatives</h2>
+              <span
+                className={`px-2 py-0.5 rounded-md text-[10.5px] font-medium ${
+                  isVacant ? 'bg-slate-100 text-slate-500' : 'bg-emerald-50 text-emerald-800'
+                }`}
+              >
+                {sustMember}
+              </span>
+            </div>
+            <p className="text-xs text-slate-500 mt-0.5">Campus recycling, tree planting & energy tracking</p>
+          </div>
         </div>
+
+        <button
+          type="button"
+          onClick={() => setShowNewInit(!showNewInit)}
+          className="self-start sm:self-auto px-3 py-1.5 rounded-xl bg-[#0b6b4d] hover:bg-[#08543c] text-white text-xs font-semibold flex items-center gap-1.5 transition-colors"
+        >
+          <Plus className="w-3.5 h-3.5" />
+          <span>New initiative</span>
+        </button>
       </div>
 
+      {showNewInit && (
+        <form onSubmit={handleCreateInitiative} className="p-3.5 bg-[#f7f8f6] rounded-xl border border-slate-200 flex flex-col gap-2.5 animate-dropdown">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <input
+              type="text"
+              required
+              value={initTitle}
+              onChange={(e) => setInitTitle(e.target.value)}
+              placeholder="Initiative title (e.g. ISIMS Plastic Recycling Drive)"
+              className="px-3 py-2 text-xs rounded-lg bg-white border border-slate-200 focus:outline-none focus:border-emerald-600"
+            />
+            <select
+              value={initCategory}
+              onChange={(e) => setInitCategory(e.target.value)}
+              className="px-3 py-2 text-xs rounded-lg bg-white border border-slate-200 focus:outline-none focus:border-emerald-600"
+            >
+              <option value="recycling">Recycling & Waste</option>
+              <option value="tree_planting">Tree Planting</option>
+              <option value="energy_saving">Energy Saving</option>
+              <option value="water_conservation">Water Conservation</option>
+              <option value="awareness">Eco Awareness</option>
+            </select>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <input
+              type="number"
+              min="1"
+              required
+              value={initTarget}
+              onChange={(e) => setInitTarget(e.target.value)}
+              placeholder="Target goal (e.g. 100)"
+              className="px-3 py-2 text-xs rounded-lg bg-white border border-slate-200 focus:outline-none focus:border-emerald-600"
+            />
+            <input
+              type="text"
+              required
+              value={initUnit}
+              onChange={(e) => setInitUnit(e.target.value)}
+              placeholder="Unit (kg, trees, kWh...)"
+              className="px-3 py-2 text-xs rounded-lg bg-white border border-slate-200 focus:outline-none focus:border-emerald-600"
+            />
+          </div>
+          <div className="flex justify-end gap-2">
+            <button type="button" onClick={() => setShowNewInit(false)} className="px-3 py-1.5 text-xs text-slate-500">
+              Cancel
+            </button>
+            <button type="submit" className="px-3.5 py-1.5 bg-[#0b6b4d] text-white text-xs font-semibold rounded-lg">
+              Launch initiative
+            </button>
+          </div>
+        </form>
+      )}
+
+      {initiatives.length === 0 ? (
+        <div className="p-6 rounded-xl bg-[#f7f8f6] border border-dashed border-slate-200 text-center text-xs text-slate-500">
+          No sustainability initiatives tracked yet. Click <strong>New initiative</strong> to start measuring campus eco impact.
+        </div>
+      ) : (
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
         {initiatives.map((init) => {
           const pct = Math.min(100, Math.round((init.current_metric / init.target_metric) * 100));
@@ -827,6 +1004,7 @@ export function SustainableCampusCockpit() {
           );
         })}
       </div>
+      )}
     </div>
   );
 }
@@ -836,7 +1014,13 @@ export function SustainableCampusCockpit() {
 // ==============================================================================
 
 export function PartnershipsCockpit() {
-  const { partners, updatePartnerStage, bureauMembers } = useAuth();
+  const { partners, addPartner, updatePartnerStage, bureauMembers } = useAuth();
+  const [showAddPartner, setShowAddPartner] = useState(false);
+  const [orgName, setOrgName] = useState('');
+  const [contactName, setContactName] = useState('');
+  const [contactPhone, setContactPhone] = useState('');
+  const [pledgedAmount, setPledgedAmount] = useState('');
+  const [stage, setStage] = useState<any>('lead');
 
   const partMember =
     bureauMembers.find((bm) => bm.position_key === 'partnerships_sponsorship_manager')?.member_name || 'Unassigned';
@@ -845,6 +1029,24 @@ export function PartnershipsCockpit() {
   const totalCommitted = partners
     .filter((p) => p.pipeline_stage === 'confirmed')
     .reduce((acc, p) => acc + Number(p.sponsorship_amount_tnd), 0);
+
+  const handleAddPartner = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!orgName.trim()) return;
+    addPartner({
+      organization_name: orgName.trim(),
+      contact_name: contactName.trim() || 'Partner Contact',
+      contact_phone: contactPhone.trim() || undefined,
+      pipeline_stage: stage,
+      sponsorship_amount_tnd: parseFloat(pledgedAmount) || 0,
+      deliverables: [],
+    });
+    setOrgName('');
+    setContactName('');
+    setContactPhone('');
+    setPledgedAmount('');
+    setShowAddPartner(false);
+  };
 
   return (
     <div className="surface-card p-4 sm:p-5 flex flex-col gap-4">
@@ -868,11 +1070,84 @@ export function PartnershipsCockpit() {
           </div>
         </div>
 
-        <div className="self-start sm:self-auto px-3 py-1.5 bg-emerald-50/70 rounded-xl border border-emerald-200/70 text-xs font-medium text-slate-700 tabular-nums">
-          Confirmed: <span className="font-bold text-emerald-800">{totalCommitted.toFixed(2)} TND</span>
+        <div className="flex items-center gap-2 flex-wrap">
+          <div className="px-3 py-1.5 bg-emerald-50/70 rounded-xl border border-emerald-200/70 text-xs font-medium text-slate-700 tabular-nums">
+            Confirmed: <span className="font-bold text-emerald-800">{totalCommitted.toFixed(2)} TND</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowAddPartner(!showAddPartner)}
+            className="px-3 py-1.5 rounded-xl bg-[#0b6b4d] hover:bg-[#08543c] text-white text-xs font-semibold flex items-center gap-1.5 transition-colors"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>Add partner</span>
+          </button>
         </div>
       </div>
 
+      {showAddPartner && (
+        <form onSubmit={handleAddPartner} className="p-3.5 bg-[#f7f8f6] rounded-xl border border-slate-200 flex flex-col gap-2.5 animate-dropdown">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <input
+              type="text"
+              required
+              value={orgName}
+              onChange={(e) => setOrgName(e.target.value)}
+              placeholder="Organization / Sponsor name *"
+              className="px-3 py-2 text-xs rounded-lg bg-white border border-slate-200 focus:outline-none focus:border-emerald-600"
+            />
+            <input
+              type="text"
+              value={contactName}
+              onChange={(e) => setContactName(e.target.value)}
+              placeholder="Contact person name"
+              className="px-3 py-2 text-xs rounded-lg bg-white border border-slate-200 focus:outline-none focus:border-emerald-600"
+            />
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <input
+              type="tel"
+              value={contactPhone}
+              onChange={(e) => setContactPhone(e.target.value)}
+              placeholder="Phone (+216...)"
+              className="px-3 py-2 text-xs rounded-lg bg-white border border-slate-200 focus:outline-none focus:border-emerald-600 font-mono"
+            />
+            <input
+              type="number"
+              min="0"
+              step="10"
+              value={pledgedAmount}
+              onChange={(e) => setPledgedAmount(e.target.value)}
+              placeholder="Pledged amount (TND)"
+              className="px-3 py-2 text-xs rounded-lg bg-white border border-slate-200 focus:outline-none focus:border-emerald-600"
+            />
+            <select
+              value={stage}
+              onChange={(e) => setStage(e.target.value)}
+              className="px-3 py-2 text-xs rounded-lg bg-white border border-slate-200 focus:outline-none focus:border-emerald-600"
+            >
+              <option value="lead">Lead</option>
+              <option value="contacted">Contacted</option>
+              <option value="negotiation">Negotiation</option>
+              <option value="confirmed">Confirmed</option>
+            </select>
+          </div>
+          <div className="flex justify-end gap-2">
+            <button type="button" onClick={() => setShowAddPartner(false)} className="px-3 py-1.5 text-xs text-slate-500">
+              Cancel
+            </button>
+            <button type="submit" className="px-3.5 py-1.5 bg-[#0b6b4d] text-white text-xs font-semibold rounded-lg">
+              Save partner
+            </button>
+          </div>
+        </form>
+      )}
+
+      {partners.length === 0 ? (
+        <div className="p-6 rounded-xl bg-[#f7f8f6] border border-dashed border-slate-200 text-center text-xs text-slate-500">
+          No sponsors or partners in pipeline yet. Click <strong>Add partner</strong> to log a new sponsorship lead.
+        </div>
+      ) : (
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
         {partners.map((partner) => (
           <div
@@ -891,7 +1166,7 @@ export function PartnershipsCockpit() {
                 </span>
               </div>
               <div className="text-[11px] text-slate-500 mt-1">
-                {partner.contact_name} · <span className="font-mono">{partner.contact_phone}</span>
+                {partner.contact_name} {partner.contact_phone ? `· ${partner.contact_phone}` : ''}
               </div>
               <div className="text-xs font-bold text-slate-900 mt-2 tabular-nums">
                 {partner.sponsorship_amount_tnd} TND pledged
@@ -909,6 +1184,7 @@ export function PartnershipsCockpit() {
           </div>
         ))}
       </div>
+      )}
     </div>
   );
 }
@@ -918,12 +1194,29 @@ export function PartnershipsCockpit() {
 // ==============================================================================
 
 export function SecretaryGeneralCockpit() {
-  const { meetings, decisions, documents, bureauMembers } = useAuth();
+  const { meetings, decisions, documents, bureauMembers, addDecision, updateDecisionStatus } = useAuth();
+  const [showDecForm, setShowDecForm] = useState(false);
+  const [decTitle, setDecTitle] = useState('');
+  const [decDetails, setDecDetails] = useState('');
+
   const secMember = bureauMembers.find((bm) => bm.position_key === 'secretary_general')?.member_name || 'Unassigned';
   const isVacant = secMember === 'Unassigned';
 
   const upcomingMeetings = meetings.filter((m) => new Date(m.starts_at) >= new Date());
   const pendingActions = decisions.filter((d) => d.status === 'under_execution');
+
+  const handleLogDecision = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!decTitle.trim()) return;
+    addDecision({
+      title: decTitle.trim(),
+      details: decDetails.trim() || 'Recorded by Secretary General.',
+      status: 'under_execution',
+    } as any);
+    setDecTitle('');
+    setDecDetails('');
+    setShowDecForm(false);
+  };
 
   return (
     <div className="surface-card p-4 sm:p-5 flex flex-col gap-4">
@@ -943,18 +1236,68 @@ export function SecretaryGeneralCockpit() {
                 {secMember}
               </span>
             </div>
-            <p className="text-xs text-slate-500 mt-0.5">Meeting minutes (PV), club charters & archived records</p>
+            <p className="text-xs text-slate-500 mt-0.5">Meeting minutes (PV), attendance scanner, charters & resolutions</p>
           </div>
         </div>
 
-        <Link
-          href="/meetings"
-          className="self-start sm:self-auto px-3 py-1.5 rounded-xl bg-[#0b6b4d] hover:bg-[#08543c] text-white text-xs font-semibold flex items-center gap-1.5 transition-colors"
-        >
-          <Plus className="w-3.5 h-3.5" />
-          <span>Schedule meeting</span>
-        </Link>
+        <div className="flex items-center gap-2 flex-wrap">
+          <Link
+            href="/attendance/scanner"
+            className="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition-colors"
+          >
+            QR Scanner
+          </Link>
+          <Link
+            href="/documents"
+            className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold transition-colors"
+          >
+            Vault ({documents.length})
+          </Link>
+          <button
+            type="button"
+            onClick={() => setShowDecForm(!showDecForm)}
+            className="px-3 py-1.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold flex items-center gap-1 transition-colors"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>Log decision</span>
+          </button>
+          <Link
+            href="/meetings"
+            className="px-3 py-1.5 rounded-xl bg-[#0b6b4d] hover:bg-[#08543c] text-white text-xs font-semibold flex items-center gap-1.5 transition-colors"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>Schedule meeting</span>
+          </Link>
+        </div>
       </div>
+
+      {showDecForm && (
+        <form onSubmit={handleLogDecision} className="p-3.5 bg-[#f7f8f6] rounded-xl border border-slate-200 flex flex-col gap-2 animate-dropdown">
+          <input
+            type="text"
+            required
+            value={decTitle}
+            onChange={(e) => setDecTitle(e.target.value)}
+            placeholder="Resolution / PV Decision title *"
+            className="px-3 py-2 text-xs rounded-lg bg-white border border-slate-200 focus:outline-none focus:border-emerald-600"
+          />
+          <input
+            type="text"
+            value={decDetails}
+            onChange={(e) => setDecDetails(e.target.value)}
+            placeholder="Details or assigned owner (optional)"
+            className="px-3 py-2 text-xs rounded-lg bg-white border border-slate-200 focus:outline-none focus:border-emerald-600"
+          />
+          <div className="flex justify-end gap-2">
+            <button type="button" onClick={() => setShowDecForm(false)} className="px-3 py-1.5 text-xs text-slate-500">
+              Cancel
+            </button>
+            <button type="submit" className="px-3.5 py-1.5 bg-[#0b6b4d] text-white text-xs font-semibold rounded-lg">
+              Record decision
+            </button>
+          </div>
+        </form>
+      )}
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 tabular-nums">
         <div className="p-3.5 rounded-xl bg-[#f7f8f6] border border-slate-200/70 flex flex-col">
@@ -973,6 +1316,33 @@ export function SecretaryGeneralCockpit() {
           <span className="text-[11px] text-slate-400 mt-0.5">Minutes & handover docs</span>
         </div>
       </div>
+
+      {decisions.length > 0 && (
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          {decisions.slice(0, 4).map((dec) => (
+            <div key={dec.id} className="p-3 bg-white rounded-xl border border-slate-200/80 flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <span className="text-xs font-semibold text-slate-900 block truncate">{dec.title}</span>
+                <span className="text-[11px] text-slate-500 line-clamp-1">{dec.details}</span>
+              </div>
+              <div className="flex flex-col items-end gap-1 shrink-0">
+                <span className={`px-2 py-0.5 rounded-md text-[10px] font-medium capitalize ${dec.status === 'adopted' ? 'bg-emerald-50 text-emerald-800' : 'bg-amber-50 text-amber-800'}`}>
+                  {dec.status.replace('_', ' ')}
+                </span>
+                {dec.status !== 'adopted' && (
+                  <button
+                    type="button"
+                    onClick={() => updateDecisionStatus(dec.id, 'adopted')}
+                    className="text-[10.5px] font-semibold text-[#0b6b4d] hover:underline"
+                  >
+                    Mark adopted
+                  </button>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
@@ -1011,13 +1381,21 @@ export function EventsManagerCockpit() {
           </div>
         </div>
 
-        <Link
-          href="/events"
-          className="self-start sm:self-auto px-3 py-1.5 rounded-xl bg-[#0b6b4d] hover:bg-[#08543c] text-white text-xs font-semibold flex items-center gap-1.5 transition-colors"
-        >
-          <span>Open calendar</span>
-          <ArrowRight className="w-3.5 h-3.5" />
-        </Link>
+        <div className="flex items-center gap-2 flex-wrap">
+          <Link
+            href="/certificates"
+            className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold transition-colors"
+          >
+            Certificates
+          </Link>
+          <Link
+            href="/events"
+            className="px-3 py-1.5 rounded-xl bg-[#0b6b4d] hover:bg-[#08543c] text-white text-xs font-semibold flex items-center gap-1.5 transition-colors"
+          >
+            <span>Open calendar</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </Link>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 tabular-nums">
@@ -1032,9 +1410,9 @@ export function EventsManagerCockpit() {
           <span className="text-[11px] text-slate-400 mt-0.5">Across club events</span>
         </div>
         <div className="p-3.5 rounded-xl bg-[#f7f8f6] border border-slate-200/70 flex flex-col">
-          <span className="text-[11px] font-medium text-slate-500">QR Scanner</span>
-          <div className="text-xl font-bold text-emerald-700 mt-1">Ready</div>
-          <span className="text-[11px] text-slate-400 mt-0.5">Door check-in enabled</span>
+          <span className="text-[11px] font-medium text-slate-500">Guest QR Tickets</span>
+          <div className="text-xl font-bold text-emerald-700 mt-1">Active</div>
+          <span className="text-[11px] text-slate-400 mt-0.5">Public registration links live</span>
         </div>
       </div>
     </div>
@@ -1075,13 +1453,21 @@ export function ProjectManagerCockpit() {
           </div>
         </div>
 
-        <Link
-          href="/projects"
-          className="self-start sm:self-auto px-3 py-1.5 rounded-xl bg-[#0b6b4d] hover:bg-[#08543c] text-white text-xs font-semibold flex items-center gap-1.5 transition-colors"
-        >
-          <span>View projects</span>
-          <ArrowRight className="w-3.5 h-3.5" />
-        </Link>
+        <div className="flex items-center gap-2 flex-wrap">
+          <Link
+            href="/tasks"
+            className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold transition-colors"
+          >
+            Tasks ({tasks.length})
+          </Link>
+          <Link
+            href="/projects"
+            className="px-3 py-1.5 rounded-xl bg-[#0b6b4d] hover:bg-[#08543c] text-white text-xs font-semibold flex items-center gap-1.5 transition-colors"
+          >
+            <span>View projects</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </Link>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 tabular-nums">
@@ -1142,13 +1528,21 @@ export function CommsEngagementCockpit() {
           </div>
         </div>
 
-        <Link
-          href="/announcements"
-          className="self-start sm:self-auto px-3 py-1.5 rounded-xl bg-[#0b6b4d] hover:bg-[#08543c] text-white text-xs font-semibold flex items-center gap-1.5 transition-colors"
-        >
-          <Plus className="w-3.5 h-3.5" />
-          <span>Post announcement</span>
-        </Link>
+        <div className="flex items-center gap-2 flex-wrap">
+          <Link
+            href="/polls"
+            className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold transition-colors"
+          >
+            Club Polls
+          </Link>
+          <Link
+            href="/announcements"
+            className="px-3 py-1.5 rounded-xl bg-[#0b6b4d] hover:bg-[#08543c] text-white text-xs font-semibold flex items-center gap-1.5 transition-colors"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>Post announcement</span>
+          </Link>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 tabular-nums">
@@ -1214,6 +1608,24 @@ export function PresidentCockpit() {
           >
             <Users className="w-3.5 h-3.5" />
             <span>Applications ({pendingMembers.length})</span>
+          </Link>
+          <Link
+            href="/polls"
+            className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold transition-colors"
+          >
+            Bureau Votes
+          </Link>
+          <Link
+            href="/certificates"
+            className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold transition-colors"
+          >
+            Certificates
+          </Link>
+          <Link
+            href="/attendance/scanner"
+            className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold transition-colors"
+          >
+            QR Scanner
           </Link>
           <Link
             href="/meetings"
@@ -1299,6 +1711,12 @@ export function TrainingInnovationCockpit() {
           >
             <Calendar className="w-3.5 h-3.5" />
             <span>Plan workshop</span>
+          </Link>
+          <Link
+            href="/certificates"
+            className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold transition-colors"
+          >
+            Issue certificates
           </Link>
           <Link
             href="/projects"

@@ -174,6 +174,7 @@ interface AuthContextType {
   addInitiative: (init: Omit<SustainabilityInitiative, 'id' | 'created_at' | 'updated_at'>) => void;
   updateInitiativeProgress: (id: string, current: number) => void;
   addDecision: (dec: Omit<Decision, 'id' | 'decided_at'>) => void;
+  updateDecisionStatus: (id: string, status: Decision['status']) => void;
   updateApplicationStatus: (id: string, status: RecruitmentApplication['status'], notes?: string) => void;
   assignBureauPosition: (positionKey: string, userIdOrName: string, memberName?: string) => Promise<{ success: boolean; error?: string }>;
   setUserRole: (userId: string, roleKey: 'admin' | 'bureau' | 'member') => Promise<{ success: boolean; error?: string }>;
@@ -2465,6 +2466,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setDecisions((prev) => [newDec, ...prev]);
   };
 
+  const updateDecisionStatus = async (id: string, status: Decision['status']) => {
+    if (isLiveSupabase && isUuid(id)) {
+      const supabase = createClient();
+      if (supabase) {
+        try {
+          await supabase.from('decisions').update({ status }).eq('id', id);
+        } catch (e: any) {
+          console.warn('Failed to update decision status in live db:', e?.message);
+        }
+      }
+    }
+
+    setDecisions((prev) =>
+      prev.map((d) => (d.id === id ? { ...d, status } : d))
+    );
+  };
+
   const updateApplicationStatus = async (id: string, status: RecruitmentApplication['status'], notes?: string) => {
     if (isLiveSupabase && isUuid(id)) {
       const supabase = createClient();
@@ -3857,6 +3875,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         addInitiative,
         updateInitiativeProgress,
         addDecision,
+        updateDecisionStatus,
         updateApplicationStatus,
         assignBureauPosition,
         setUserRole,

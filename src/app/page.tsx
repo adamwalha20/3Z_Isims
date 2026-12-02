@@ -44,6 +44,7 @@ export default function DashboardPage() {
     user,
     activeRole,
     activeBureauPosition,
+    setActiveBureauPosition,
     userBureauPositions,
     tasks,
     events,
@@ -413,6 +414,27 @@ export default function DashboardPage() {
                 <span>Assign task</span>
               </button>
             </div>
+
+            {userBureauPositions.length > 1 && (
+              <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
+                {userBureauPositions.map((posKey) => {
+                  const isSelected = currentBureauPos === posKey;
+                  return (
+                    <button
+                      key={posKey}
+                      onClick={() => setActiveBureauPosition(posKey as any)}
+                      className={`px-3 py-1.5 rounded-xl text-xs font-semibold capitalize transition-all shrink-0 border ${
+                        isSelected
+                          ? 'bg-slate-900 text-white border-slate-900 shadow-2xs'
+                          : 'bg-white text-slate-600 hover:bg-slate-50 border-slate-200'
+                      }`}
+                    >
+                      {posKey.replace(/_/g, ' ')}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
 
             <div key={currentBureauPos} className="animate-card-rise">
               {renderBureauCockpit(currentBureauPos)}

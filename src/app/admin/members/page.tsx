@@ -31,7 +31,7 @@ import {
   Award,
 } from 'lucide-react';
 import { isSuperAdminEmail } from '@/lib/constants/auth';
-import { canManageMembers, canRemoveMember, canSuspendMember, canReactivateMember, canDeleteMemberAccount } from '@/lib/permissions/permission-checks';
+import { canManageMembers, canManageHR, canRemoveMember, canSuspendMember, canReactivateMember, canDeleteMemberAccount } from '@/lib/permissions/permission-checks';
 import { formatTunisDate } from '@/lib/email/timezone-utils';
 
 export default function AdminMembersManagementPage() {
@@ -40,6 +40,7 @@ export default function AdminMembersManagementPage() {
     isAdmin,
     activeRole,
     activeBureauPosition,
+    userBureauPositions,
     members,
     departments,
     auditLogs,
@@ -63,16 +64,18 @@ export default function AdminMembersManagementPage() {
   const [actionReason, setActionReason] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // Authorization check (Admin, HR Manager, President, Secretary General)
+  // Authorization check (Admin, HR Manager, President, Vice President, Secretary General)
   const isSuperAdmin = activeRole === 'admin' && isSuperAdminEmail(user?.email);
-  const isAuthorized = activeRole === 'admin' || activeRole === 'bureau';
 
   const permCtx = {
     userId: user?.id,
     email: user?.email,
     role: activeRole,
-    activeBureauPosition,
+    bureauPositions: userBureauPositions,
+    activeBureauPosition: activeBureauPosition !== 'all' ? activeBureauPosition : undefined,
   };
+
+  const isAuthorized = activeRole === 'admin' || canManageMembers(permCtx) || canManageHR(permCtx);
 
   const pendingMembers = useMemo(() => {
     return members.filter((m) => m.membership?.membership_status === 'pending');

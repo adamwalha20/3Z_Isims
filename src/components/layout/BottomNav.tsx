@@ -54,15 +54,13 @@ export default function BottomNav() {
     activeBureauPosition,
   });
 
+  const hrAllowedPositions = ['hr_manager', 'president', 'vice_president', 'secretary_general'];
   const isHrManager =
-    activeBureauPosition === 'hr_manager' ||
-    userBureauPositions?.includes('hr_manager') ||
-    activeBureauPosition === 'all' ||
-    activeBureauPosition === 'president' ||
-    activeBureauPosition === 'vice_president' ||
-    activeBureauPosition === 'secretary_general';
+    (activeBureauPosition !== 'all' && hrAllowedPositions.includes(activeBureauPosition)) ||
+    (activeBureauPosition === 'all' &&
+      (userBureauPositions || []).some((pos) => hrAllowedPositions.includes(pos)));
 
-  const canSeeMemberApprovalsInBureau = !isSuperAdmin && isHrManager;
+  const canSeeMemberApprovalsInBureau = !isSuperAdmin && activeRole === 'bureau' && isHrManager;
   const pendingCount = members?.filter((m) => m.membership?.membership_status === 'pending').length || 0;
 
   const primaryTabs = [
