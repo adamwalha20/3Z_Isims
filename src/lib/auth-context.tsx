@@ -214,6 +214,13 @@ interface AuthContextType {
     fullName?: string;
     studentId?: string;
     studyField?: string;
+    phone?: string;
+    interestedDepartmentId?: string;
+    linkedinUrl?: string;
+    githubUrl?: string;
+    portfolioUrl?: string;
+    availability?: string;
+    impactPillars?: string[];
     bio?: string;
     skills?: string[];
     avatarPath?: string;
@@ -225,11 +232,19 @@ interface AuthContextType {
   needsOnboarding: boolean;
   setNeedsOnboarding: (val: boolean) => void;
   updateProfileOnboarding: (data: {
+    fullName?: string;
     studentId: string;
     studyField: string;
+    phone?: string;
     skills: string[];
     interestedDepartmentId?: string;
+    impactPillars?: string[];
+    availability?: string;
+    linkedinUrl?: string;
+    githubUrl?: string;
+    portfolioUrl?: string;
     bio?: string;
+    avatarPath?: string;
   }) => Promise<{ success: boolean; error?: string }>;
 
   // Auth operations
@@ -241,8 +256,13 @@ interface AuthContextType {
     password: string;
     studentId: string;
     studyField: string;
+    phone?: string;
     skills?: string[];
     departmentId?: string;
+    impactPillars?: string[];
+    availability?: string;
+    linkedinUrl?: string;
+    githubUrl?: string;
     bio?: string;
   }) => Promise<{ success: boolean; error?: string }>;
   signOut: () => Promise<void>;
@@ -2697,24 +2717,42 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const updateProfileOnboarding = async (data: {
+    fullName?: string;
     studentId: string;
     studyField: string;
+    phone?: string;
     skills: string[];
     interestedDepartmentId?: string;
+    impactPillars?: string[];
+    availability?: string;
+    linkedinUrl?: string;
+    githubUrl?: string;
+    portfolioUrl?: string;
     bio?: string;
+    avatarPath?: string;
   }): Promise<{ success: boolean; error?: string }> => {
     setIsLoading(true);
     const supabase = createClient();
+    const dbPayload: Record<string, any> = {
+      student_id: data.studentId,
+      study_field: data.studyField,
+      skills: data.skills,
+      interested_department_id: data.interestedDepartmentId || null,
+      bio: data.bio ?? user?.bio ?? '',
+      updated_at: new Date().toISOString(),
+    };
+    if (data.fullName !== undefined && data.fullName.trim()) dbPayload.full_name = data.fullName.trim();
+    if (data.phone !== undefined) dbPayload.phone = data.phone.trim() || null;
+    if (data.impactPillars !== undefined) dbPayload.impact_pillars = data.impactPillars;
+    if (data.availability !== undefined) dbPayload.availability = data.availability || null;
+    if (data.linkedinUrl !== undefined) dbPayload.linkedin_url = data.linkedinUrl.trim() || null;
+    if (data.githubUrl !== undefined) dbPayload.github_url = data.githubUrl.trim() || null;
+    if (data.portfolioUrl !== undefined) dbPayload.portfolio_url = data.portfolioUrl.trim() || null;
+    if (data.avatarPath !== undefined && data.avatarPath.trim()) dbPayload.avatar_path = data.avatarPath.trim();
+
     if (supabase && user?.id) {
       try {
-        const { error } = await supabase.from('profiles').update({
-          student_id: data.studentId,
-          study_field: data.studyField,
-          skills: data.skills,
-          interested_department_id: data.interestedDepartmentId || null,
-          bio: data.bio || user.bio,
-          updated_at: new Date().toISOString(),
-        }).eq('id', user.id);
+        const { error } = await supabase.from('profiles').update(dbPayload).eq('id', user.id);
 
         if (error) {
           setIsLoading(false);
@@ -2730,12 +2768,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (!prev) return null;
       return {
         ...prev,
-        student_id: data.studentId,
-        study_field: data.studyField,
-        skills: data.skills,
-        bio: data.bio || prev.bio,
+        ...dbPayload,
       };
     });
+
+    setMembers((prev) =>
+      prev.map((m) => (m.id === user?.id ? { ...m, ...dbPayload } : m))
+    );
 
     setNeedsOnboarding(false);
     setIsLoading(false);
@@ -2866,8 +2905,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     password: string;
     studentId: string;
     studyField: string;
+    phone?: string;
     skills?: string[];
     departmentId?: string;
+    impactPillars?: string[];
+    availability?: string;
+    linkedinUrl?: string;
+    githubUrl?: string;
     bio?: string;
   }) => {
     setIsLoading(true);
@@ -2898,8 +2942,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             full_name: data.fullName,
             student_id: data.studentId,
             study_field: data.studyField,
+            phone: data.phone?.trim() || null,
             skills: data.skills || ['Climate Action', 'Innovation'],
             interested_department_id: data.departmentId || null,
+            impact_pillars: data.impactPillars || ['Zero Exclusion', 'Zero Carbon', 'Zero Poverty'],
+            availability: data.availability || null,
+            linkedin_url: data.linkedinUrl?.trim() || null,
+            github_url: data.githubUrl?.trim() || null,
             bio: data.bio || '',
           });
 
@@ -3569,6 +3618,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     fullName?: string;
     studentId?: string;
     studyField?: string;
+    phone?: string;
+    interestedDepartmentId?: string;
+    linkedinUrl?: string;
+    githubUrl?: string;
+    portfolioUrl?: string;
+    availability?: string;
+    impactPillars?: string[];
     bio?: string;
     skills?: string[];
     avatarPath?: string;
@@ -3581,6 +3637,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (updates.fullName !== undefined) dbUpdates.full_name = updates.fullName;
     if (updates.studentId !== undefined) dbUpdates.student_id = updates.studentId;
     if (updates.studyField !== undefined) dbUpdates.study_field = updates.studyField;
+    if (updates.phone !== undefined) dbUpdates.phone = updates.phone.trim() || null;
+    if (updates.interestedDepartmentId !== undefined) dbUpdates.interested_department_id = updates.interestedDepartmentId || null;
+    if (updates.linkedinUrl !== undefined) dbUpdates.linkedin_url = updates.linkedinUrl.trim() || null;
+    if (updates.githubUrl !== undefined) dbUpdates.github_url = updates.githubUrl.trim() || null;
+    if (updates.portfolioUrl !== undefined) dbUpdates.portfolio_url = updates.portfolioUrl.trim() || null;
+    if (updates.availability !== undefined) dbUpdates.availability = updates.availability || null;
+    if (updates.impactPillars !== undefined) dbUpdates.impact_pillars = updates.impactPillars;
     if (updates.bio !== undefined) dbUpdates.bio = updates.bio;
     if (updates.skills !== undefined) dbUpdates.skills = updates.skills;
     if (updates.avatarPath !== undefined) dbUpdates.avatar_path = updates.avatarPath;

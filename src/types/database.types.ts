@@ -20,6 +20,11 @@ export interface Profile {
   study_field?: string | null;
   department_id?: string | null;
   interested_department_id?: string | null;
+  linkedin_url?: string | null;
+  github_url?: string | null;
+  portfolio_url?: string | null;
+  availability?: string | null;
+  impact_pillars?: string[] | null;
   skills: string[];
   contact_preferences: {
     email: boolean;

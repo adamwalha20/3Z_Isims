@@ -4,20 +4,19 @@ import React, { useState } from 'react';
 import { useAuth } from '@/lib/auth-context';
 import { getSafeAvatar } from '@/lib/constants/avatars';
 import { useCurrentMandate } from '@/lib/constants/mandate';
+import { DEFAULT_ISIMS_SPECIALTY } from '@/lib/constants/isims-specialties';
+import IsimsSpecialtyPicker from '@/components/shared/IsimsSpecialtyPicker';
+import Modal from '@/components/ui/Modal';
 import {
   Clock,
-  ShieldCheck,
-  UserCheck,
   LogOut,
   RefreshCw,
   Edit3,
   CheckCircle2,
-  AlertCircle,
-  GraduationCap,
-  Sparkles,
   Save,
   X,
   Camera,
+  Phone,
 } from 'lucide-react';
 
 export default function PendingApprovalScreen() {
@@ -31,7 +30,8 @@ export default function PendingApprovalScreen() {
   // Edit form state
   const [fullName, setFullName] = useState(user?.full_name || '');
   const [studentId, setStudentId] = useState(user?.student_id || '');
-  const [studyField, setStudyField] = useState(user?.study_field || 'L2 DSI — Software Development');
+  const [phone, setPhone] = useState(user?.phone || '');
+  const [studyField, setStudyField] = useState(user?.study_field || DEFAULT_ISIMS_SPECIALTY);
   const [bio, setBio] = useState(user?.bio || '');
   const [skills, setSkills] = useState<string[]>(user?.skills || ['Climate Action', 'Innovation']);
   const [newSkill, setNewSkill] = useState('');
@@ -52,8 +52,7 @@ export default function PendingApprovalScreen() {
     }, 600);
   };
 
-  const handleAddSkill = (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleAddSkill = () => {
     if (newSkill.trim() && !skills.includes(newSkill.trim())) {
       setSkills([...skills, newSkill.trim()]);
       setNewSkill('');
@@ -69,6 +68,7 @@ export default function PendingApprovalScreen() {
     const res = await updateUserProfile({
       fullName,
       studentId,
+      phone,
       studyField,
       bio,
       skills,
@@ -159,7 +159,7 @@ export default function PendingApprovalScreen() {
               <div className="min-w-0 flex-1">
                 <div className="text-base font-black truncate">{user?.full_name}</div>
                 <div className="text-xs text-emerald-200 font-mono">{user?.student_id || 'Matricule Pending'}</div>
-                <div className="text-xs text-emerald-300 truncate mt-0.5">{user?.study_field || 'Computer Science & Multimedia'}</div>
+                <div className="text-xs text-emerald-300 truncate mt-0.5">{user?.study_field || DEFAULT_ISIMS_SPECIALTY}</div>
               </div>
             </div>
 
@@ -213,137 +213,145 @@ export default function PendingApprovalScreen() {
       </div>
 
       {/* Edit Profile Modal */}
-      {isEditing && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs">
-          <div className="bg-white rounded-3xl p-6 w-full max-w-lg shadow-2xl border border-slate-100 flex flex-col gap-4 animate-in fade-in zoom-in max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-              <div className="flex items-center gap-2">
-                <Edit3 className="w-4 h-4 text-emerald-700" />
-                <h3 className="font-extrabold text-sm text-slate-900">Update Profile Details</h3>
-              </div>
-              <button
-                onClick={() => setIsEditing(false)}
-                className="p-1 rounded-lg text-slate-400 hover:text-slate-600"
-              >
-                <X className="w-4 h-4" />
-              </button>
+      <Modal isOpen={isEditing} onClose={() => setIsEditing(false)} maxWidth="xl">
+        <div className="bg-white rounded-3xl p-6 shadow-2xl border border-slate-100 flex flex-col gap-4 max-h-[90vh] overflow-y-auto">
+          <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+            <div className="flex items-center gap-2">
+              <Edit3 className="w-4 h-4 text-emerald-700" />
+              <h3 className="font-extrabold text-sm text-slate-900">Update Profile Details</h3>
+            </div>
+            <button
+              onClick={() => setIsEditing(false)}
+              className="p-1 rounded-lg text-slate-400 hover:text-slate-600"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+
+          <form onSubmit={handleSaveProfile} className="flex flex-col gap-3.5 text-xs">
+            <div>
+              <label className="font-bold text-slate-700">Full Name *</label>
+              <input
+                type="text"
+                required
+                value={fullName}
+                onChange={(e) => setFullName(e.target.value)}
+                placeholder="e.g. Oussema Cherif"
+                className="w-full mt-1 px-3 py-2 rounded-xl border border-slate-200 focus:ring-2 focus:ring-emerald-600 outline-none"
+              />
             </div>
 
-            <form onSubmit={handleSaveProfile} className="flex flex-col gap-3 text-xs">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="font-bold text-slate-700">Full Name *</label>
+                <label className="font-bold text-slate-700">Student Matricule (ISIMS) *</label>
                 <input
                   type="text"
                   required
-                  value={fullName}
-                  onChange={(e) => setFullName(e.target.value)}
-                  placeholder="e.g. Oussema Cherif"
-                  className="w-full mt-1 px-3 py-2 rounded-xl border border-slate-200 focus:ring-2 focus:ring-emerald-600 outline-none"
-                />
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="font-bold text-slate-700">Student Matricule (ISIMS) *</label>
-                  <input
-                    type="text"
-                    required
-                    value={studentId}
-                    onChange={(e) => setStudentId(e.target.value)}
-                    placeholder="e.g. ISIMS-2024-9102"
-                    className="w-full mt-1 px-3 py-2 rounded-xl border border-slate-200 focus:ring-2 focus:ring-emerald-600 outline-none font-mono"
-                  />
-                </div>
-
-                <div>
-                  <label className="font-bold text-slate-700">Study Field / Level *</label>
-                  <input
-                    type="text"
-                    required
-                    value={studyField}
-                    onChange={(e) => setStudyField(e.target.value)}
-                    placeholder="e.g. L2 DSI Multimedia"
-                    className="w-full mt-1 px-3 py-2 rounded-xl border border-slate-200 focus:ring-2 focus:ring-emerald-600 outline-none"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="font-bold text-slate-700">Bio & Club Interests</label>
-                <textarea
-                  rows={2}
-                  value={bio}
-                  onChange={(e) => setBio(e.target.value)}
-                  placeholder="Brief statement about your motivation or background..."
-                  className="w-full mt-1 px-3 py-2 rounded-xl border border-slate-200 focus:ring-2 focus:ring-emerald-600 outline-none"
+                  value={studentId}
+                  onChange={(e) => setStudentId(e.target.value)}
+                  placeholder="e.g. ISIMS-2026-9102"
+                  className="w-full mt-1 px-3 py-2 rounded-xl border border-slate-200 focus:ring-2 focus:ring-emerald-600 outline-none font-mono"
                 />
               </div>
 
               <div>
-                <label className="font-bold text-slate-700">Skills & Club Pillars</label>
-                <div className="flex flex-wrap gap-1.5 mt-1.5 mb-2">
-                  {skills.map((sk) => (
-                    <span
-                      key={sk}
-                      className="px-2.5 py-1 bg-emerald-50 text-emerald-800 rounded-lg border border-emerald-200 flex items-center gap-1 font-semibold"
-                    >
-                      <span>{sk}</span>
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveSkill(sk)}
-                        className="text-emerald-700 hover:text-rose-600"
-                      >
-                        <X className="w-3 h-3" />
-                      </button>
-                    </span>
-                  ))}
-                </div>
+                <label className="font-bold text-slate-700 flex items-center gap-1">
+                  <Phone className="w-3 h-3 text-emerald-700" />
+                  <span>Phone / WhatsApp</span>
+                </label>
+                <input
+                  type="tel"
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  placeholder="+216 XX XXX XXX"
+                  className="w-full mt-1 px-3 py-2 rounded-xl border border-slate-200 focus:ring-2 focus:ring-emerald-600 outline-none font-mono"
+                />
+              </div>
+            </div>
 
-                <div className="flex gap-2">
-                  <input
-                    type="text"
-                    value={newSkill}
-                    onChange={(e) => setNewSkill(e.target.value)}
-                    placeholder="Add custom skill (e.g. Mobile Dev, AI)..."
-                    className="flex-1 px-3 py-1.5 rounded-xl border border-slate-200 outline-none text-xs"
-                  />
-                  <button
-                    type="button"
-                    onClick={handleAddSkill}
-                    className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 rounded-xl font-bold text-slate-700"
+            <IsimsSpecialtyPicker value={studyField} onChange={setStudyField} />
+
+            <div>
+              <label className="font-bold text-slate-700">Bio & Club Interests</label>
+              <textarea
+                rows={2}
+                value={bio}
+                onChange={(e) => setBio(e.target.value)}
+                placeholder="Brief statement about your motivation or background..."
+                className="w-full mt-1 px-3 py-2 rounded-xl border border-slate-200 focus:ring-2 focus:ring-emerald-600 outline-none"
+              />
+            </div>
+
+            <div>
+              <label className="font-bold text-slate-700">Skills & Club Pillars</label>
+              <div className="flex flex-wrap gap-1.5 mt-1.5 mb-2">
+                {skills.map((sk) => (
+                  <span
+                    key={sk}
+                    className="px-2.5 py-1 bg-emerald-50 text-emerald-800 rounded-lg border border-emerald-200 flex items-center gap-1 font-semibold"
                   >
-                    Add
-                  </button>
-                </div>
+                    <span>{sk}</span>
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveSkill(sk)}
+                      className="text-emerald-700 hover:text-rose-600"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  </span>
+                ))}
               </div>
 
-              {savedSuccess && (
-                <div className="p-2.5 bg-emerald-50 text-emerald-800 rounded-xl font-bold flex items-center gap-2 border border-emerald-200">
-                  <CheckCircle2 className="w-4 h-4" />
-                  <span>Profile updated successfully!</span>
-                </div>
-              )}
-
-              <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={newSkill}
+                  onChange={(e) => setNewSkill(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      handleAddSkill();
+                    }
+                  }}
+                  placeholder="Add custom skill (e.g. Mobile Dev, AI)..."
+                  className="flex-1 px-3 py-1.5 rounded-xl border border-slate-200 outline-none text-xs"
+                />
                 <button
                   type="button"
-                  onClick={() => setIsEditing(false)}
-                  className="px-4 py-2 rounded-xl text-slate-600 hover:bg-slate-100 font-bold"
+                  onClick={handleAddSkill}
+                  className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 rounded-xl font-bold text-slate-700"
                 >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="px-4 py-2 rounded-xl bg-emerald-700 text-white font-bold hover:bg-emerald-800 flex items-center gap-1.5 shadow-xs"
-                >
-                  <Save className="w-4 h-4" />
-                  <span>Save Changes</span>
+                  Add
                 </button>
               </div>
-            </form>
-          </div>
+            </div>
+
+            {savedSuccess && (
+              <div className="p-2.5 bg-emerald-50 text-emerald-800 rounded-xl font-bold flex items-center gap-2 border border-emerald-200">
+                <CheckCircle2 className="w-4 h-4" />
+                <span>Profile updated successfully!</span>
+              </div>
+            )}
+
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => setIsEditing(false)}
+                className="px-4 py-2 rounded-xl text-slate-600 hover:bg-slate-100 font-bold"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="px-4 py-2 rounded-xl bg-emerald-700 text-white font-bold hover:bg-emerald-800 flex items-center gap-1.5 shadow-xs"
+              >
+                <Save className="w-4 h-4" />
+                <span>Save Changes</span>
+              </button>
+            </div>
+          </form>
         </div>
-      )}
+      </Modal>
     </div>
   );
 }
