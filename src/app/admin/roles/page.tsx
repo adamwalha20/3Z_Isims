@@ -24,9 +24,11 @@ import {
 } from 'lucide-react';
 import { isSuperAdminEmail } from '@/lib/constants/auth';
 import { getSafeAvatar } from '@/lib/constants/avatars';
+import { useCurrentMandate } from '@/lib/constants/mandate';
 
 export default function AdminRolesPage() {
   const { user, bureauMembers, assignBureauPosition, setUserRole, members, approveMembership, isAdmin, activeRole } = useAuth();
+  const currentMandate = useCurrentMandate();
   const [activeTab, setActiveTab] = useState<'bureau' | 'users'>('bureau');
   const [editingKey, setEditingKey] = useState<string | null>(null);
   const [selectedUserId, setSelectedUserId] = useState('');
@@ -123,7 +125,7 @@ export default function AdminRolesPage() {
             <span>Back to Admin</span>
           </Link>
           <span className="text-[11px] font-medium bg-slate-100 text-slate-600 px-2.5 py-0.5 rounded-md">
-            2025–2026 Mandate
+            {currentMandate} Mandate
           </span>
         </div>
 

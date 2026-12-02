@@ -575,7 +575,7 @@ export const fr = {
     title: 'Coffre Documents & Passation',
     subtitle: 'Mémoire institutionnelle sécurisée et archives officielles du chapitre',
     uploadFile: 'Téléverser un fichier',
-    transitionPackTitle: 'Pack de Passation du Mandat 2024-2025',
+    transitionPackTitle: 'Pack de Passation du Mandat 2026–2027',
     transitionPackDesc: 'Statuts, conventions CRDA, registres sponsors et guides d’événements archivés de façon sécurisée.',
     exportPack: 'Exporter le Pack',
     searchPlaceholder: 'Rechercher des documents par titre ou mot-clé...',

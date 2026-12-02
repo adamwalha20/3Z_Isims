@@ -7,6 +7,7 @@ import { useAuth } from '@/lib/auth-context';
 import { useTranslation } from '@/lib/i18n/context';
 import { canAccessAttendanceScanner } from '@/lib/attendance/attendance-auth';
 import { isSuperAdminEmail } from '@/lib/constants/auth';
+import { useCurrentMandate } from '@/lib/constants/mandate';
 import {
   LayoutDashboard,
   CheckSquare,
@@ -32,6 +33,7 @@ import {
 export default function Sidebar() {
   const pathname = usePathname();
   const { t } = useTranslation();
+  const currentMandate = useCurrentMandate();
   const { activeRole, user, isAdmin, isRealAdmin, userBureauPositions, activeBureauPosition, members, tasks } = useAuth();
   const isSuperAdmin = activeRole === 'admin' && (isRealAdmin || isAdmin || isSuperAdminEmail(user?.email));
   const isBureauOrAdmin = activeRole === 'bureau' || activeRole === 'admin';
@@ -113,7 +115,7 @@ export default function Sidebar() {
           alt="3ZERO Campus Club ISIMS"
           className="h-8 w-auto object-contain"
         />
-        <div className="text-[10.5px] text-slate-500 truncate">ISIMS Sfax · 2025–2026 Mandate</div>
+        <div className="text-[10.5px] text-slate-500 truncate">ISIMS Sfax · {currentMandate} Mandate</div>
       </div>
 
       {/* Navigation Groups */}

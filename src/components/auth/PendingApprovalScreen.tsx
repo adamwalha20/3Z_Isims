@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { useAuth } from '@/lib/auth-context';
 import { getSafeAvatar } from '@/lib/constants/avatars';
+import { useCurrentMandate } from '@/lib/constants/mandate';
 import {
   Clock,
   ShieldCheck,
@@ -21,6 +22,7 @@ import {
 
 export default function PendingApprovalScreen() {
   const { user, signOut, updateUserProfile, uploadAvatar } = useAuth();
+  const currentMandate = useCurrentMandate();
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [savedSuccess, setSavedSuccess] = useState(false);

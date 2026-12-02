@@ -575,7 +575,7 @@ export const arTN = {
     title: 'خزينة وثائق النادي والتسليم',
     subtitle: 'الذاكرة الرسمية للنادي والوثائق المعتمدة',
     uploadFile: 'هبّط ملف جديد',
-    transitionPackTitle: 'باك التسليم لعهدة 2024-2025',
+    transitionPackTitle: 'باك التسليم لعهدة 2026–2027',
     transitionPackDesc: 'القانون الداخلي، اتفاقيات CRDA، سجل المستشهرين ودلائل التظاهرات محفوظة ومؤمنة.',
     exportPack: 'حمّل الملف الكامل',
     searchPlaceholder: 'لوّج على الوثائق بالعنوان ولا الكلمة...',

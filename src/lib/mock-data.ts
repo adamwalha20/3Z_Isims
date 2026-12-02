@@ -954,7 +954,7 @@ export const INITIAL_NOTIFICATIONS: NotificationItem[] = [
 export const INITIAL_DOCUMENTS: DocumentItem[] = [
   {
     id: 'doc-001',
-    title: 'Statutes & ISIMS Club Charter 2024-2025',
+    title: 'Statutes & ISIMS Club Charter 2026–2027',
     description: 'Signed legal charter with University Directorate establishing ZERO EXCLUSION CARBON POVERTY ISIMS Club.',
     storage_path: 'vault/governance/zec_isims_charter_2024.pdf',
     category: 'charter',
@@ -999,7 +999,7 @@ export const INITIAL_DOCUMENTS: DocumentItem[] = [
 export const INITIAL_HANDOVERS: HandoverRecord[] = [
   {
     id: 'handover-001',
-    title: '2024-2025 Bureau Mandate Transition Pack',
+    title: '2026–2027 Bureau Mandate Transition Pack',
     content: `### Executive Handover Summary
 1. **Club Accounts**: Official University Bank account signature rights transferred to President and Treasurer.
 2. **Key Contacts**:
@@ -1237,7 +1237,7 @@ export const INITIAL_BUDGETS: any[] = [
     category: 'Events & Logistics',
     planned_amount: 3500.0,
     currency: 'TND',
-    period: '2025-2026',
+    period: '2026–2027',
     created_at: '2026-09-20T08:00:00Z',
   },
   {
@@ -1246,7 +1246,7 @@ export const INITIAL_BUDGETS: any[] = [
     category: 'Training & Innovation',
     planned_amount: 1500.0,
     currency: 'TND',
-    period: '2025-2026',
+    period: '2026–2027',
     created_at: '2026-09-22T08:00:00Z',
   },
   {
@@ -1255,7 +1255,7 @@ export const INITIAL_BUDGETS: any[] = [
     category: 'Sustainable Campus',
     planned_amount: 1200.0,
     currency: 'TND',
-    period: '2025-2026',
+    period: '2026–2027',
     created_at: '2026-09-25T08:00:00Z',
   },
 ];
@@ -1270,7 +1270,7 @@ export const INITIAL_PARTNERS: any[] = [
     pipeline_stage: 'confirmed',
     sponsorship_amount_tnd: 2500.0,
     deliverables: ['250 Olive and carob saplings delivered', 'Keynote address on water conservation', 'CRDA emblem on campus banner'],
-    notes: 'Official regional sponsor. MOU signed for 2025-2026 mandate.',
+    notes: 'Official regional sponsor. MOU signed for 2026–2027 mandate.',
     created_at: '2026-09-10T10:00:00Z',
     updated_at: '2026-10-15T10:00:00Z',
   },

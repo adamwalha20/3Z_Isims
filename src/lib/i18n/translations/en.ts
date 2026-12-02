@@ -575,7 +575,7 @@ export const en = {
     title: 'Documents & Handover Vault',
     subtitle: 'Secure institutional memory & official chapter records',
     uploadFile: 'Upload File',
-    transitionPackTitle: '2024-2025 Mandate Transition Pack',
+    transitionPackTitle: '2026–2027 Mandate Transition Pack',
     transitionPackDesc: 'Statutes, CRDA agreements, sponsor registries, and event runbooks are cryptographically archived.',
     exportPack: 'Export Pack',
     searchPlaceholder: 'Search documents by title or keyword...',
