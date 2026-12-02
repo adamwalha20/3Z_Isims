@@ -208,7 +208,7 @@ export default function PendingApprovalScreen() {
 
         {/* Security Assurance Footer */}
         <div className="text-center text-[11px] text-slate-400 font-medium">
-          ISIMS Campus Node • Zero Exclusion, Zero Carbon, Zero Poverty • Mandate 2024-2025
+          ISIMS Campus Node • Zero Exclusion, Zero Carbon, Zero Poverty • Mandate {currentMandate}
         </div>
       </div>
 
