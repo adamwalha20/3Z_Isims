@@ -107,16 +107,13 @@ export default function Sidebar() {
   return (
     <aside className="hidden lg:flex flex-col w-60 bg-white/80 backdrop-blur-sm border-r border-slate-200/80 sticky top-14 h-[calc(100vh-3.5rem)] pt-4 pb-5 px-3 shrink-0">
       {/* Chapter Card */}
-      <div className="px-3 py-2.5 mb-3 rounded-xl bg-[#f7f8f6] border border-slate-200/80 flex items-center gap-2.5">
-        <div className="w-7 h-7 rounded-lg bg-[#0b6b4d] text-white flex items-center justify-center font-bold text-xs shrink-0">
-          3Z
-        </div>
-        <div className="min-w-0 flex-1">
-          <div className="text-xs font-semibold text-slate-900 truncate" title={t('common.chapterName')}>
-            ISIMS Sfax
-          </div>
-          <div className="text-[10.5px] text-slate-500 truncate">2025–2026 Mandate</div>
-        </div>
+      <div className="px-3 py-2.5 mb-3 rounded-xl bg-white border border-slate-200/80 flex flex-col items-start gap-1.5 shadow-2xs">
+        <img
+          src="/logo.png"
+          alt="3ZERO Campus Club ISIMS"
+          className="h-8 w-auto object-contain"
+        />
+        <div className="text-[10.5px] text-slate-500 truncate">ISIMS Sfax · 2025–2026 Mandate</div>
       </div>
 
       {/* Navigation Groups */}

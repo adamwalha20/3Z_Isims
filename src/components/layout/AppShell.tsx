@@ -33,9 +33,11 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     return (
       <div className="min-h-screen bg-[#f7f8f6] flex items-center justify-center p-4">
         <div className="flex flex-col items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-[#0b6b4d] text-white flex items-center justify-center font-bold text-sm shadow-sm animate-pulse">
-            3Z
-          </div>
+          <img
+            src="/logo.png"
+            alt="3ZERO Campus Club ISIMS"
+            className="h-12 w-auto object-contain animate-pulse"
+          />
           <p className="text-xs font-medium text-slate-500">Loading workspace...</p>
         </div>
       </div>

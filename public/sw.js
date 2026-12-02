@@ -1,5 +1,5 @@
-const CACHE_NAME = '3zero-isims-v2';
-const OFFLINE_URLS = ['/', '/attendance', '/manifest.json', '/icons/icon-192.png', '/icons/apple-touch-icon.png'];
+const CACHE_NAME = '3zero-isims-v3';
+const OFFLINE_URLS = ['/', '/attendance', '/manifest.json', '/logo.png', '/icons/icon-192.png?v=3', '/icons/apple-touch-icon.png?v=3'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -53,8 +53,8 @@ self.addEventListener('push', (event) => {
   event.waitUntil(
     self.registration.showNotification(payload.title, {
       body: payload.body,
-      icon: '/icons/icon-192.png',
-      badge: '/icons/icon-192.png',
+      icon: '/icons/icon-192.png?v=3',
+      badge: '/icons/icon-192.png?v=3',
       data: { url: payload.url || '/' },
     })
   );

@@ -93,13 +93,11 @@ async function VerifyCertificateContent({
         {/* Top Brand Bar */}
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-[#0b6b4d] text-white flex items-center justify-center font-bold text-xs">
-              3Z
-            </div>
-            <div>
-              <p className="text-xs font-bold text-slate-900">3ZERO Club ISIMS Sfax</p>
-              <p className="text-[11px] text-slate-500">Official Credential Verification</p>
-            </div>
+            <img
+              src="/logo.png"
+              alt="3ZERO Campus Club ISIMS"
+              className="h-8 sm:h-9 w-auto object-contain"
+            />
           </div>
           <Link
             href="/certificates"

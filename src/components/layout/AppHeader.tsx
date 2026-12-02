@@ -152,23 +152,12 @@ export default function AppHeader() {
     <header className="fixed top-0 left-0 right-0 z-50 pt-safe bg-white/90 backdrop-blur-lg border-b border-slate-200/80">
       <div className="h-14 px-3.5 sm:px-6 max-w-7xl mx-auto flex items-center justify-between gap-2 sm:gap-3">
         {/* Left: Club Identity */}
-        <Link href="/" className="flex items-center gap-2.5 min-w-0 group">
-          <div className="w-8 h-8 rounded-lg bg-[#0b6b4d] text-white flex items-center justify-center font-bold text-xs tracking-tight shrink-0 shadow-xs transition-transform duration-200 group-hover:scale-105">
-            3Z
-          </div>
-          <div className="flex flex-col min-w-0">
-            <div className="flex items-center gap-1.5">
-              <span className="font-bold text-[13.5px] sm:text-sm tracking-[-0.02em] text-slate-900 truncate">
-                3ZERO Club
-              </span>
-              <span className="hidden xs:inline-block sm:inline-block text-[10px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200/70 px-1.5 py-0.2 rounded">
-                ISIMS
-              </span>
-            </div>
-            <span className="text-[10.5px] text-slate-500 truncate hidden sm:block">
-              Sfax University Chapter
-            </span>
-          </div>
+        <Link href="/" className="flex items-center min-w-0 group shrink-0">
+          <img
+            src="/logo.png"
+            alt="3ZERO Campus Club ISIMS"
+            className="h-8 sm:h-9 w-auto object-contain transition-transform duration-200 group-hover:scale-[1.02]"
+          />
         </Link>
 
         {/* Center: Role Switcher (Admin Only) */}

@@ -41,14 +41,12 @@ export default function LoginPage() {
     <div className="min-h-screen flex flex-col justify-center items-center p-4 sm:p-6 bg-campus-grid">
       <div className="w-full max-w-[400px] flex flex-col gap-5 animate-page-enter">
         <div className="flex items-center justify-between">
-          <Link href="/" className="inline-flex items-center gap-2 group">
-            <div className="w-8 h-8 rounded-lg bg-[#0b6b4d] text-white flex items-center justify-center font-bold text-xs shadow-xs transition-transform group-hover:scale-105">
-              3Z
-            </div>
-            <div className="flex flex-col">
-              <span className="font-bold text-sm text-slate-900 tracking-tight leading-none">3ZERO Club</span>
-              <span className="text-[10.5px] text-slate-500 mt-0.5">ISIMS Sfax</span>
-            </div>
+          <Link href="/" className="inline-flex items-center group">
+            <img
+              src="/logo.png"
+              alt="3ZERO Campus Club ISIMS"
+              className="h-9 sm:h-10 w-auto object-contain transition-transform group-hover:scale-[1.02]"
+            />
           </Link>
           <LanguageSwitcher variant="header" />
         </div>
