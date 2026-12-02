@@ -1,11 +1,12 @@
 'use client';
 
-import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { Locale, Direction, LOCALES, DEFAULT_LOCALE } from './types';
 import { en } from './translations/en';
 import { fr } from './translations/fr';
 import { arTN } from './translations/ar-TN';
 import { createClient } from '@/lib/supabase/client';
+import { applyDomTranslations, observeDomTranslations } from './dom-translator';
 
 const translations: Record<Locale, Record<string, any>> = {
   en,
@@ -33,6 +34,16 @@ const COOKIE_NAME = 'zec_locale';
 export function LanguageProvider({ children }: { children: React.ReactNode }) {
   const [locale, setLocaleState] = useState<Locale>(DEFAULT_LOCALE);
   const [isInitialized, setIsInitialized] = useState(false);
+  const localeRef = useRef<Locale>(DEFAULT_LOCALE);
+
+  useEffect(() => {
+    localeRef.current = locale;
+    applyDomTranslations(locale);
+  }, [locale]);
+
+  useEffect(() => {
+    return observeDomTranslations(() => localeRef.current);
+  }, []);
 
   // Sync DOM attributes (lang, dir, class) - preserves side layout orientation
   const applyDomAttributes = useCallback((loc: Locale) => {

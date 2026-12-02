@@ -68,8 +68,8 @@ export default function Sidebar() {
     { label: t('nav.attendance'), href: '/attendance', icon: QrCode },
     { label: t('nav.meetings'), href: '/meetings', icon: FileText },
     { label: t('nav.ranking'), href: '/ranking', icon: Trophy },
-    { label: 'Certificates', href: '/certificates', icon: Award },
-    { label: 'Polls & Voting', href: '/polls', icon: Vote },
+    { label: t('nav.certificates'), href: '/certificates', icon: Award },
+    { label: t('nav.polls'), href: '/polls', icon: Vote },
     { label: t('nav.events'), href: '/events', icon: Calendar },
     { label: t('nav.announcements'), href: '/announcements', icon: Megaphone },
   ];
@@ -115,7 +115,7 @@ export default function Sidebar() {
           alt="3ZERO Campus Club ISIMS"
           className="h-8 w-auto object-contain"
         />
-        <div className="text-[10.5px] text-slate-500 truncate">ISIMS Sfax · {currentMandate} Mandate</div>
+        <div className="text-[10.5px] text-slate-500 truncate">ISIMS Sfax · {t('nav.mandate')} {currentMandate}</div>
       </div>
 
       {/* Navigation Groups */}
