@@ -1,4 +1,5 @@
 import { Resend } from 'resend';
+import nodemailer, { Transporter } from 'nodemailer';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
 
 export interface SendEmailOptions {
@@ -20,6 +21,7 @@ export interface SendEmailResult {
 }
 
 let resendClient: Resend | null = null;
+let smtpTransporter: Transporter | null = null;
 
 function getResendClient(): Resend | null {
   const apiKey = process.env.RESEND_API_KEY;
@@ -30,6 +32,36 @@ function getResendClient(): Resend | null {
   return resendClient;
 }
 
+function getSmtpConfig() {
+  const user = (process.env.SMTP_USER || process.env.GMAIL_USER || '').trim();
+  // Google App Passwords are often pasted with spaces (e.g. "abcd efgh ijkl mnop")
+  const pass = (process.env.SMTP_PASS || process.env.GMAIL_APP_PASSWORD || '').replace(/\s+/g, '');
+  if (!user || !pass) return null;
+
+  const host = (process.env.SMTP_HOST || 'smtp.gmail.com').trim();
+  const port = Number(process.env.SMTP_PORT || '465');
+  const secure = process.env.SMTP_SECURE ? process.env.SMTP_SECURE === 'true' : port === 465;
+
+  return { user, pass, host, port, secure };
+}
+
+function getSmtpTransporter(): { transporter: Transporter; user: string } | null {
+  const cfg = getSmtpConfig();
+  if (!cfg) return null;
+  if (!smtpTransporter) {
+    smtpTransporter = nodemailer.createTransport({
+      host: cfg.host,
+      port: cfg.port,
+      secure: cfg.secure,
+      auth: {
+        user: cfg.user,
+        pass: cfg.pass,
+      },
+    });
+  }
+  return { transporter: smtpTransporter, user: cfg.user };
+}
+
 const isUuid = (val: any): boolean =>
   typeof val === 'string' &&
   /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(val);
@@ -37,13 +69,40 @@ const isUuid = (val: any): boolean =>
 export async function sendTransactionalEmail(options: SendEmailOptions): Promise<SendEmailResult> {
   const { to, recipientUserId, subject, html, text, meetingId, reminderId, emailType = 'meeting_reminder' } = options;
 
+  const smtp = getSmtpTransporter();
   const resend = getResendClient();
-  const fromEmail = process.env.EMAIL_FROM || '3ZERO Club ISIMS <onboarding@resend.dev>';
-  const replyTo = process.env.EMAIL_REPLY_TO || 'notifications@zec-isims.org';
+  const replyTo = process.env.EMAIL_REPLY_TO || smtp?.user || 'notifications@zec-isims.org';
 
   let result: SendEmailResult;
 
-  if (resend) {
+  if (smtp) {
+    // Primary: Gmail / Custom SMTP (sends to ANY member email without requiring a paid domain)
+    const fromHeader = process.env.SMTP_FROM || `3ZERO Club ISIMS <${smtp.user}>`;
+    try {
+      const info = await smtp.transporter.sendMail({
+        from: fromHeader,
+        to,
+        replyTo,
+        subject,
+        html,
+        text,
+      });
+      result = {
+        success: true,
+        status: 'sent',
+        messageId: info.messageId || `smtp_${Date.now()}`,
+      };
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Unknown SMTP dispatch error';
+      result = {
+        success: false,
+        status: 'failed',
+        error: msg,
+      };
+    }
+  } else if (resend) {
+    // Secondary: Resend API (requires verified domain to send to external recipients)
+    const fromEmail = process.env.EMAIL_FROM || '3ZERO Club ISIMS <onboarding@resend.dev>';
     try {
       const response = await resend.emails.send({
         from: fromEmail,
@@ -76,8 +135,8 @@ export async function sendTransactionalEmail(options: SendEmailOptions): Promise
       };
     }
   } else {
-    // Simulated Mode: Active when RESEND_API_KEY is not yet configured in local/test environment
-    console.warn(`[ZEC Email Engine] RESEND_API_KEY not configured. Simulating delivery to ${to} (${subject}).`);
+    // Simulated Mode: Neither SMTP nor RESEND_API_KEY configured
+    console.warn(`[ZEC Email Engine] Neither SMTP nor RESEND_API_KEY configured. Simulating delivery to ${to} (${subject}).`);
     result = {
       success: true,
       status: 'simulated',
