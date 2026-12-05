@@ -6,6 +6,7 @@ import AppShell from '@/components/layout/AppShell';
 import { useAuth } from '@/lib/auth-context';
 import { useTranslation } from '@/lib/i18n/context';
 import LanguageSwitcher from '@/components/i18n/LanguageSwitcher';
+import PhonePushToggleCard from '@/components/pwa/PhonePushToggleCard';
 import MemberQRCard from '@/components/attendance/MemberQRCard';
 import IsimsSpecialtyPicker from '@/components/shared/IsimsSpecialtyPicker';
 import { OFFICIAL_AVATAR_PRESETS, getSafeAvatar } from '@/lib/constants/avatars';
@@ -1040,6 +1041,8 @@ export default function ProfilePage() {
                 </label>
               </div>
 
+              {/* Phone & Home Screen Push Notifications */}
+              <PhonePushToggleCard />
             </div>
 
             {/* Language Switcher */}
