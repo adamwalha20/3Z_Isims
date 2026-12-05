@@ -116,6 +116,8 @@ export function normalizeTranscriptionPayload(data: any): NormalizedTranscript {
  * Downloads a remote temporary artifact (video/audio/JSON) and uploads it into
  * the private Supabase Storage bucket under `meeting-recordings/{meeting_id}/{filename}`.
  */
+const MAX_SERVERLESS_ARTIFACT_BYTES = 20 * 1024 * 1024; // 20 MB cap to prevent Vercel serverless OOM
+
 export async function downloadAndUploadArtifact(params: {
   meetingId: string;
   sourceUrl: string;
@@ -124,9 +126,34 @@ export async function downloadAndUploadArtifact(params: {
 }): Promise<{ storagePath: string; fileSize: number }> {
   const { meetingId, sourceUrl, targetFilename, contentType } = params;
 
+  // Check Content-Length first via HEAD so we never load a 200MB+ video into Vercel RAM
+  try {
+    const headRes = await fetch(sourceUrl, { method: 'HEAD' });
+    const contentLength = Number(headRes.headers.get('content-length') || '0');
+    if (contentLength > MAX_SERVERLESS_ARTIFACT_BYTES) {
+      throw new Error(
+        `Artifact ${targetFilename} is ${(contentLength / (1024 * 1024)).toFixed(1)} MB (exceeds serverless mirror cap); using direct provider stream URL.`
+      );
+    }
+  } catch (headErr: any) {
+    if (headErr?.message?.includes('exceeds serverless mirror cap')) {
+      throw headErr;
+    }
+  }
+
   const response = await fetch(sourceUrl);
   if (!response.ok) {
     throw new Error(`Failed to download artifact from ${sourceUrl}: ${response.status} ${response.statusText}`);
+  }
+
+  const headerSize = Number(response.headers.get('content-length') || '0');
+  if (headerSize > MAX_SERVERLESS_ARTIFACT_BYTES) {
+    try {
+      await response.body?.cancel();
+    } catch {}
+    throw new Error(
+      `Artifact ${targetFilename} is ${(headerSize / (1024 * 1024)).toFixed(1)} MB (exceeds serverless mirror cap); using direct provider stream URL.`
+    );
   }
 
   const arrayBuffer = await response.arrayBuffer();

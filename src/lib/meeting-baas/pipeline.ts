@@ -1,4 +1,5 @@
-import { getSupabaseAdmin } from '@/lib/supabase/admin';
+import { getSupabaseAdmin, hasServiceRoleKey } from '@/lib/supabase/admin';
+import { createClient } from '@/lib/supabase/server';
 import { getBotDetails } from './bots';
 import {
   downloadAndUploadArtifact,
@@ -11,6 +12,7 @@ export interface RunPipelineOptions {
   meetingId: string;
   botId: string;
   jobId?: string;
+  dbClient?: any;
 }
 
 /**
@@ -25,8 +27,21 @@ export interface RunPipelineOptions {
 export async function executeMeetingProcessingPipeline(
   options: RunPipelineOptions
 ): Promise<{ success: boolean; error?: string }> {
-  const { meetingId, botId, jobId } = options;
-  const supabase = getSupabaseAdmin();
+  const { meetingId, botId, jobId, dbClient } = options;
+  let supabase: any = dbClient;
+  if (hasServiceRoleKey()) {
+    try {
+      supabase = getSupabaseAdmin();
+    } catch {
+      supabase = dbClient;
+    }
+  }
+  if (!supabase) {
+    supabase = await createClient();
+  }
+  if (!supabase) {
+    return { success: false, error: 'Database client unavailable' };
+  }
 
   // 1. Mark job as processing
   if (jobId) {

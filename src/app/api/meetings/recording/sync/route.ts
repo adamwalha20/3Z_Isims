@@ -148,6 +148,7 @@ async function executeSyncForMeeting(meetingId: string, fallbackClient?: any) {
   const pipelineRes = await executeMeetingProcessingPipeline({
     meetingId,
     botId,
+    dbClient: adminDb,
   });
 
   if (!pipelineRes.success) {
