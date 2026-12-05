@@ -153,7 +153,10 @@ export default function DashboardPage() {
   const memberTasks = tasks.filter((tk) => {
     const canSee = canUserViewTask(tk, user?.id, activeRole, isAdmin, userBureauPositions || [], bureauUserIds);
     if (!canSee) return false;
-    const matchesUser = activeRole === 'admin' ? true : isAssignedToUser(tk, user?.id) || tk.creator_id === user?.id;
+    const matchesUser =
+      activeRole === 'admin'
+        ? true
+        : isAssignedToUser(tk, user?.id, activeRole, bureauUserIds) || tk.creator_id === user?.id;
     if (!matchesUser) return false;
     if (taskFilter === 'all') return true;
     return tk.status === taskFilter;

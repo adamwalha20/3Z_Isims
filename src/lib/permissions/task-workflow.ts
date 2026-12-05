@@ -10,12 +10,24 @@ export function isPresidentOrAdmin(
 }
 
 export function isBureauAssignedTask(task: Task, bureauUserIds: Set<string>): boolean {
+  if (task.target_audience === 'all_bureau') return true;
   if (!task.assignees || task.assignees.length === 0) return false;
   return task.assignees.some((a) => bureauUserIds.has(a.id));
 }
 
-export function isAssignedToUser(task: Task, userId?: string): boolean {
+export function isAssignedToUser(
+  task: Task,
+  userId?: string,
+  activeRole?: string,
+  bureauUserIds?: Set<string>
+): boolean {
   if (!userId) return false;
+  if (task.target_audience === 'all_members') {
+    return true;
+  }
+  if (task.target_audience === 'all_bureau') {
+    return activeRole === 'bureau' || Boolean(bureauUserIds?.has(userId));
+  }
   return Boolean(task.assignees?.some((a) => a.id === userId));
 }
 
@@ -30,7 +42,11 @@ export function canUserViewTask(
   if (!userId) return false;
   if (isPresidentOrAdmin(activeRole, isAdmin, userBureauPositions)) return true;
   if (task.creator_id === userId) return true;
-  if (isAssignedToUser(task, userId)) return true;
+  if (task.target_audience === 'all_members') return true;
+  if (task.target_audience === 'all_bureau') {
+    return activeRole === 'bureau' || bureauUserIds.has(userId);
+  }
+  if (task.assignees?.some((a) => a.id === userId)) return true;
 
   // Bureau officers can see regular-member tasks (not private President-to-other-Bureau tasks)
   if (activeRole === 'bureau' && !isBureauAssignedTask(task, bureauUserIds)) {
@@ -50,9 +66,10 @@ export function canUserVerifyTask(
 ): boolean {
   if (!userId || task.status !== 'waiting_verification') return false;
 
-  const isSelfAssignee = isAssignedToUser(task, userId);
   const isSuperOrAdmin = isAdmin || activeRole === 'admin';
-  if (isSelfAssignee && !isSuperOrAdmin) return false;
+  const isSpecificSelfAssignee = Boolean(task.assignees?.some((a) => a.id === userId));
+  const isSubmitter = Boolean(task.submitted_by && task.submitted_by === userId);
+  if ((isSpecificSelfAssignee || isSubmitter) && !isSuperOrAdmin) return false;
 
   const isBureauTask = isBureauAssignedTask(task, bureauUserIds);
   if (isBureauTask) {
@@ -60,16 +77,18 @@ export function canUserVerifyTask(
     return isPresidentOrAdmin(activeRole, isAdmin, userBureauPositions) || task.creator_id === userId;
   }
 
-  // Regular member tasks can be verified by any Bureau officer, President/VP, Admin, or Creator
+  // Regular member tasks (including all_members) can be verified by any Bureau officer, President/VP, Admin, or Creator
   return isSuperOrAdmin || activeRole === 'bureau' || task.creator_id === userId;
 }
 
 export function canUserSubmitTask(
   task: Task,
   userId: string | undefined,
-  isAdmin: boolean
+  isAdmin: boolean,
+  activeRole?: string,
+  bureauUserIds?: Set<string>
 ): boolean {
   if (!userId) return false;
   if (task.status !== 'todo' && task.status !== 'in_progress') return false;
-  return isAssignedToUser(task, userId) || isAdmin;
+  return isAssignedToUser(task, userId, activeRole, bureauUserIds) || isAdmin;
 }

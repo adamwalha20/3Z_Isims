@@ -139,6 +139,8 @@ export interface Task {
   rejection_reason?: string | null;
   requires_verification?: boolean;
   xp_awarded?: boolean;
+  target_audience?: 'specific' | 'all_members' | 'all_bureau';
+  submitted_by?: string | null;
   created_at: string;
   updated_at: string;
   is_deleted?: boolean;

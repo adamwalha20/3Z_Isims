@@ -169,8 +169,8 @@ export default function TasksPage() {
 
   // Counts on visible tasks
   const myAssignedTasks = useMemo(
-    () => visibleTasks.filter((tk) => isAssignedToUser(tk, user?.id)),
-    [visibleTasks, user?.id]
+    () => visibleTasks.filter((tk) => isAssignedToUser(tk, user?.id, activeRole, bureauUserIds)),
+    [visibleTasks, user?.id, activeRole, bureauUserIds]
   );
   const needsMyReviewTasks = useMemo(
     () =>
@@ -307,21 +307,22 @@ export default function TasksPage() {
     e.preventDefault();
     if (!isBureauOrAdmin || !newTitle.trim()) return;
 
+    let targetAudience: 'specific' | 'all_members' | 'all_bureau' = 'specific';
     let finalAssignees: Profile[] = [];
-    if (assignMode === 'entire_bureau' && isPresOrAdmin) {
-      // Assign to all Bureau officers (excluding self if there are other bureau members)
-      const others = bureauProfiles.filter((bp) => bp.id !== user?.id);
-      finalAssignees = others.length > 0 ? others : bureauProfiles;
-    } else if (assignMode === 'all_members') {
-      const targetMembers = regularMembers.length > 0 ? regularMembers : members.filter((m) => m.id !== user?.id);
-      finalAssignees = targetMembers;
-    } else {
-      finalAssignees = members.filter((m) => selectedAssigneeIds.includes(m.id));
-    }
 
-    if (finalAssignees.length === 0) {
-      showToast('error', 'Please select at least one assignee.');
-      return;
+    if (assignMode === 'entire_bureau' && isPresOrAdmin) {
+      targetAudience = 'all_bureau';
+      finalAssignees = [];
+    } else if (assignMode === 'all_members') {
+      targetAudience = 'all_members';
+      finalAssignees = [];
+    } else {
+      targetAudience = 'specific';
+      finalAssignees = members.filter((m) => selectedAssigneeIds.includes(m.id));
+      if (finalAssignees.length === 0) {
+        showToast('error', 'Please select at least one assignee.');
+        return;
+      }
     }
 
     addTask({
@@ -330,16 +331,24 @@ export default function TasksPage() {
       status: 'todo',
       priority: newPriority,
       creator_id: user?.id || 'usr-default',
+      target_audience: targetAudience,
       assignees: finalAssignees,
-      requires_verification: true, // Always require verification!
+      requires_verification: true,
       due_at: newDueAt ? new Date(`${newDueAt}T23:59:00`).toISOString() : new Date(Date.now() + 86400000 * 3).toISOString(),
     });
+
+    const audienceLabel =
+      targetAudience === 'all_members'
+        ? 'All Club Members (including future members)'
+        : targetAudience === 'all_bureau'
+        ? 'Entire Executive Bureau (including future officers)'
+        : `${finalAssignees.length} recipient(s)`;
 
     showToast(
       'success',
       newPriority === 'urgent'
-        ? `Urgent task assigned to ${finalAssignees.length} recipient(s) — in-app + urgent email alert sent.`
-        : `Task assigned to ${finalAssignees.length} recipient(s) — in-app notification sent.`
+        ? `Urgent task assigned to ${audienceLabel} — in-app + urgent email alert sent.`
+        : `Task assigned to ${audienceLabel} — in-app notification sent.`
     );
 
     setNewTitle('');
@@ -734,7 +743,7 @@ export default function TasksPage() {
             {filteredTasks.length > 0 ? (
               filteredTasks.map((task) => {
                 const isBureauTask = isBureauAssignedTask(task, bureauUserIds);
-                const canSubmit = canUserSubmitTask(task, user?.id, isAdmin);
+                const canSubmit = canUserSubmitTask(task, user?.id, isAdmin, activeRole, bureauUserIds);
                 const canVerify = canUserVerifyTask(
                   task,
                   user?.id,
@@ -814,7 +823,7 @@ export default function TasksPage() {
                 ) : (
                   col.items.map((task) => {
                     const isBureauTask = isBureauAssignedTask(task, bureauUserIds);
-                    const canSubmit = canUserSubmitTask(task, user?.id, isAdmin);
+                    const canSubmit = canUserSubmitTask(task, user?.id, isAdmin, activeRole, bureauUserIds);
                     const canVerify = canUserVerifyTask(
                       task,
                       user?.id,
@@ -1023,56 +1032,34 @@ export default function TasksPage() {
 
           {/* Assignee Selector */}
           {assignMode === 'all_members' ? (
-            <div className="p-3.5 rounded-2xl bg-emerald-50/70 border border-emerald-200/80 flex flex-col gap-2">
+            <div className="p-3.5 rounded-2xl bg-emerald-50/70 border border-emerald-200/80 flex flex-col gap-1.5">
               <div className="flex items-center justify-between gap-2 flex-wrap">
                 <span className="text-xs font-bold text-emerald-950 flex items-center gap-1.5">
                   <Users className="w-4 h-4 text-[#0b6b4d]" />
-                  All Club Members ({regularMembers.length > 0 ? regularMembers.length : members.filter((m) => m.id !== user?.id).length})
+                  All Club Members (Dynamic)
                 </span>
                 <span className="text-[10px] font-semibold text-emerald-700 bg-white px-2 py-0.5 rounded-full border border-emerald-200">
                   Bureau Verification Required
                 </span>
               </div>
-              <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto">
-                {(regularMembers.length > 0 ? regularMembers : members.filter((m) => m.id !== user?.id)).map((m) => (
-                  <span
-                    key={m.id}
-                    className="inline-flex items-center px-2 py-1 rounded-lg bg-white border border-emerald-200/80 text-[11px] font-medium text-slate-700"
-                  >
-                    {m.full_name}
-                  </span>
-                ))}
-              </div>
+              <p className="text-[11px] text-emerald-900/80 leading-relaxed">
+                Automatically visible to every active club member — including any new members who join later. No individual names are locked in.
+              </p>
             </div>
           ) : assignMode === 'entire_bureau' && isPresOrAdmin ? (
-            <div className="p-3.5 rounded-2xl bg-emerald-50/70 border border-emerald-200/80 flex flex-col gap-2">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-emerald-950 flex items-center gap-1.5">
-                  <Users className="w-4 h-4 text-[#0b6b4d]" />
-                  All Active Bureau Officers ({bureauProfiles.filter((bp) => bp.id !== user?.id).length || bureauProfiles.length})
+            <div className="p-3.5 rounded-2xl bg-indigo-50/70 border border-indigo-200/80 flex flex-col gap-1.5">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <span className="text-xs font-bold text-indigo-950 flex items-center gap-1.5">
+                  <ShieldCheck className="w-4 h-4 text-indigo-700" />
+                  Entire Executive Bureau (Dynamic)
                 </span>
-                <span className="text-[10px] font-semibold text-emerald-700 bg-white px-2 py-0.5 rounded-full border border-emerald-200">
+                <span className="text-[10px] font-semibold text-indigo-700 bg-white px-2 py-0.5 rounded-full border border-indigo-200">
                   President Verification Required
                 </span>
               </div>
-              <div className="flex flex-wrap gap-1.5">
-                {(bureauProfiles.filter((bp) => bp.id !== user?.id).length > 0
-                  ? bureauProfiles.filter((bp) => bp.id !== user?.id)
-                  : bureauProfiles
-                ).map((bp) => (
-                  <span
-                    key={bp.id}
-                    className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white border border-emerald-200/80 text-[11px] font-medium text-slate-700"
-                  >
-                    <span>{bp.full_name}</span>
-                    {bureauPositionByUserId.get(bp.id)?.[0] && (
-                      <span className="text-[10px] text-emerald-700 font-semibold">
-                        · {bureauPositionByUserId.get(bp.id)?.[0]}
-                      </span>
-                    )}
-                  </span>
-                ))}
-              </div>
+              <p className="text-[11px] text-indigo-900/80 leading-relaxed">
+                Automatically visible to every Executive Bureau officer — including any officers appointed later. No individual names are locked in.
+              </p>
             </div>
           ) : (
             <div className="flex flex-col gap-2">
@@ -1467,9 +1454,19 @@ function TaskListItem({
           </div>
         )}
 
-        {/* Meta row: Assignees, Creator, Due date */}
+        {/* Meta row: Assignees / Dynamic Audience, Creator, Due date */}
         <div className="flex items-center gap-3 mt-1 flex-wrap text-[11px] text-slate-500">
-          {task.assignees && task.assignees.length > 0 && (
+          {task.target_audience === 'all_members' ? (
+            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-50 text-[#0b6b4d] border border-emerald-200/80 font-bold text-[10.5px]">
+              <Users className="w-3 h-3" />
+              All Members
+            </span>
+          ) : task.target_audience === 'all_bureau' ? (
+            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200/80 font-bold text-[10.5px]">
+              <ShieldCheck className="w-3 h-3" />
+              Entire Bureau
+            </span>
+          ) : task.assignees && task.assignees.length > 0 ? (
             <div className="flex items-center gap-1.5 flex-wrap">
               <span className="text-slate-400 font-medium">Assigned to:</span>
               {task.assignees.slice(0, 3).map((a) => {
@@ -1490,7 +1487,7 @@ function TaskListItem({
                 </span>
               )}
             </div>
-          )}
+          ) : null}
 
           {creatorName && (
             <span className="text-[11px] text-slate-400">
@@ -1685,7 +1682,21 @@ function TaskBoardCard({
           <p className="text-[11px] text-slate-500 mt-1 line-clamp-2 leading-relaxed">{task.description}</p>
         )}
 
-        {task.assignees && task.assignees.length > 0 && (
+        {task.target_audience === 'all_members' ? (
+          <div className="mt-2">
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-[#0b6b4d] border border-emerald-200/70 text-[10px] font-bold">
+              <Users className="w-2.5 h-2.5" />
+              All Members
+            </span>
+          </div>
+        ) : task.target_audience === 'all_bureau' ? (
+          <div className="mt-2">
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200/70 text-[10px] font-bold">
+              <ShieldCheck className="w-2.5 h-2.5" />
+              Entire Bureau
+            </span>
+          </div>
+        ) : task.assignees && task.assignees.length > 0 ? (
           <div className="mt-2 flex items-center gap-1 flex-wrap">
             {task.assignees.slice(0, 2).map((a) => (
               <span key={a.id} className="px-1.5 py-0.5 rounded bg-slate-100 text-[10px] font-semibold text-slate-600">
@@ -1696,7 +1707,7 @@ function TaskBoardCard({
               <span className="text-[10px] text-slate-400">+{task.assignees.length - 2}</span>
             )}
           </div>
-        )}
+        ) : null}
       </div>
 
       <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-[11px] gap-2">

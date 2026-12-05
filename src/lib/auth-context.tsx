@@ -1062,13 +1062,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
 
     const now = new Date().toISOString();
+    const targetAudience = newTaskData.target_audience || 'specific';
     const newTask: Task = {
       ...newTaskData,
       id: `task-${Date.now()}`,
       created_at: now,
       updated_at: now,
       creator: user || INITIAL_USER,
-      assignees: newTaskData.assignees || [user || INITIAL_USER],
+      target_audience: targetAudience,
+      assignees: targetAudience === 'specific' ? newTaskData.assignees || [user || INITIAL_USER] : [],
       requires_verification: newTaskData.requires_verification ?? true,
       xp_awarded: false,
     };
@@ -1089,12 +1091,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               priority: newTaskData.priority || 'medium',
               due_at: newTaskData.due_at || null,
               requires_verification: newTaskData.requires_verification ?? true,
+              target_audience: targetAudience,
             })
             .select()
             .single();
 
           if (!error && data) {
-            if (newTaskData.assignees && newTaskData.assignees.length > 0) {
+            // Only insert specific assignee rows when target_audience === 'specific'
+            if (targetAudience === 'specific' && newTaskData.assignees && newTaskData.assignees.length > 0) {
               const assigneeRows = newTaskData.assignees
                 .filter((a) => isUuid(a.id))
                 .map((a) => ({
@@ -1106,10 +1110,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                 await supabase.from('task_assignees').insert(assigneeRows);
               }
             }
-            // Trigger transactional task assignment email to assignees
+            // Trigger in-app notification (and urgent email ONLY if priority === 'urgent')
             try {
-              const assigneeIds = (newTaskData.assignees || []).map((a) => a.id).filter(Boolean);
-              if (assigneeIds.length > 0) {
+              let notifyIds: string[] = [];
+              if (targetAudience === 'all_members') {
+                notifyIds = members.filter((m) => m.id !== user.id).map((m) => m.id);
+              } else if (targetAudience === 'all_bureau') {
+                notifyIds = bureauMembers
+                  .map((bm) => bm.user_id)
+                  .filter((id): id is string => Boolean(id && id !== user.id));
+              } else {
+                notifyIds = (newTaskData.assignees || []).map((a) => a.id).filter(Boolean);
+              }
+              notifyIds = Array.from(new Set(notifyIds));
+              if (notifyIds.length > 0) {
                 fetch('/api/email/dispatch', {
                   method: 'POST',
                   headers: { 'Content-Type': 'application/json' },
@@ -1121,7 +1135,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                       description: newTaskData.description,
                       priority: newTaskData.priority || 'medium',
                       dueAt: newTaskData.due_at,
-                      assigneeUserIds: assigneeIds,
+                      assigneeUserIds: notifyIds,
                       assignedByName: user?.full_name || 'Bureau Exécutif',
                       isUrgent: newTaskData.priority === 'urgent',
                     },
