@@ -441,24 +441,24 @@ export default function AttendanceMainPage() {
 
                       <div className="flex items-center gap-1.5 flex-wrap justify-end">
                         {isBureauOrAdmin && ((sess as any).publication_status === 'draft' || sess.attendance_status === 'draft') && (
-                          <>
-                            <button
-                              type="button"
-                              onClick={() => setEditingSession(sess)}
-                              title="Edit draft session"
-                              className="p-1.5 rounded-lg bg-white hover:bg-slate-100 text-slate-600 border border-slate-200 transition-colors"
-                            >
-                              <Pencil className="w-3.5 h-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setDeletingSession(sess)}
-                              title="Delete draft session"
-                              className="p-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 transition-colors"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          </>
+                          <button
+                            type="button"
+                            onClick={() => setEditingSession(sess)}
+                            title="Edit draft session"
+                            className="p-1.5 rounded-lg bg-white hover:bg-slate-100 text-slate-600 border border-slate-200 transition-colors"
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                        {isBureauOrAdmin && (
+                          <button
+                            type="button"
+                            onClick={() => setDeletingSession(sess)}
+                            title="Delete session"
+                            className="p-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 transition-colors"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
                         )}
                         {isBureauOrAdmin && (sess as any).publication_status === 'draft' && (
                           <button
@@ -531,8 +531,8 @@ export default function AttendanceMainPage() {
           onClose={() => setDeletingSession(null)}
           maxWidth="sm"
           icon={<Trash2 className="w-4 h-4 text-rose-600" />}
-          title="Delete Draft Session"
-          subtitle="This permanently removes the session"
+          title="Delete Session"
+          subtitle="This permanently removes the session and its records"
           footer={
             <>
               <button

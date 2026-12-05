@@ -13,9 +13,12 @@ interface PageProps {
   params: Promise<{ id: string }>;
 }
 
-export default async function SessionAttendanceDashboardPage({ params }: PageProps) {
+async function SessionAttendanceLoader({ params }: PageProps) {
   const { id } = await params;
+  return <SessionAttendanceClient id={id} />;
+}
 
+export default function SessionAttendanceDashboardPage({ params }: PageProps) {
   return (
     <React.Suspense
       fallback={
@@ -24,7 +27,7 @@ export default async function SessionAttendanceDashboardPage({ params }: PagePro
         </div>
       }
     >
-      <SessionAttendanceClient id={id} />
+      <SessionAttendanceLoader params={params} />
     </React.Suspense>
   );
 }

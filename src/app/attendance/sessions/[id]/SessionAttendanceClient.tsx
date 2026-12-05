@@ -422,16 +422,6 @@ export default function SessionAttendanceClient({ id: sessionId }: { id: string 
                         <span>Edit</span>
                       </button>
                     )}
-
-                    {isDraft && (
-                      <button
-                        onClick={() => setShowDeleteConfirm(true)}
-                        className="px-3 py-2.5 sm:py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold transition-colors flex items-center justify-center gap-1.5"
-                      >
-                        <Trash2 className="w-3.5 h-3.5 shrink-0" />
-                        <span>Delete</span>
-                      </button>
-                    )}
                   </>
                 )}
 
@@ -442,6 +432,14 @@ export default function SessionAttendanceClient({ id: sessionId }: { id: string 
                   <Award className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
                   <span>Certificates</span>
                 </Link>
+
+                <button
+                  onClick={() => setShowDeleteConfirm(true)}
+                  className="col-span-2 sm:col-span-1 px-3 py-2.5 sm:py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold transition-colors flex items-center justify-center gap-1.5"
+                >
+                  <Trash2 className="w-3.5 h-3.5 shrink-0" />
+                  <span>Delete</span>
+                </button>
               </div>
             </div>
 
