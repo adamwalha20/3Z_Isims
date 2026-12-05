@@ -1,10 +1,10 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import AppShell from '@/components/layout/AppShell';
 import { useAuth } from '@/lib/auth-context';
 import { useTranslation } from '@/lib/i18n/context';
-import { Task, TaskPriority, TaskStatus } from '@/types/database.types';
+import { Profile, Task, TaskPriority, TaskStatus } from '@/types/database.types';
 import {
   CheckCircle,
   Search,
@@ -19,10 +19,31 @@ import {
   AlertTriangle,
   X,
   MessageSquare,
+  ShieldCheck,
+  Users,
+  UserCheck,
+  Play,
+  Send,
+  Calendar,
+  Sparkles,
+  Bell,
+  Mail,
+  Award,
 } from 'lucide-react';
 import { canEditTask, canDeleteTask } from '@/lib/permissions/permission-checks';
+import {
+  canUserSubmitTask,
+  canUserVerifyTask,
+  canUserViewTask,
+  isAssignedToUser,
+  isBureauAssignedTask,
+  isPresidentOrAdmin,
+} from '@/lib/permissions/task-workflow';
 import Modal from '@/components/ui/Modal';
 import DiscussionModal from '@/components/shared/DiscussionModal';
+
+type AssignMode = 'member' | 'bureau_member' | 'entire_bureau';
+type ScopeTab = 'all' | 'mine' | 'review' | 'bureau' | 'created';
 
 export default function TasksPage() {
   const { t } = useTranslation();
@@ -30,9 +51,11 @@ export default function TasksPage() {
     user,
     activeRole,
     userBureauPositions,
+    bureauMembers,
     isAdmin,
     tasks,
     members,
+    startTask,
     submitTaskForVerification,
     verifyTask,
     addTask,
@@ -42,20 +65,75 @@ export default function TasksPage() {
 
   const [searchQuery, setSearchQuery] = useState('');
   const [viewMode, setViewMode] = useState<'list' | 'board'>('list');
-  const [selectedFilter, setSelectedFilter] = useState<'all' | 'todo' | 'in_progress' | 'waiting_verification' | 'done'>('all');
-  const [priorityFilter] = useState<'all' | 'urgent' | 'high'>('all');
+  const [scopeTab, setScopeTab] = useState<ScopeTab>('all');
+  const [statusFilter, setStatusFilter] = useState<'all' | TaskStatus>('all');
+  const [priorityFilter, setPriorityFilter] = useState<'all' | 'urgent'>('all');
+  const [toast, setToast] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   const isBureauOrAdmin = activeRole === 'bureau' || activeRole === 'admin' || isAdmin;
+  const isPresOrAdmin = isPresidentOrAdmin(activeRole, isAdmin, userBureauPositions || []);
+
+  // Map Bureau user IDs -> position names
+  const { bureauUserIds, bureauPositionByUserId, bureauProfiles, regularMembers } = useMemo(() => {
+    const idSet = new Set<string>();
+    const posMap = new Map<string, string[]>();
+
+    for (const bm of bureauMembers || []) {
+      if (bm.user_id) {
+        idSet.add(bm.user_id);
+        const existing = posMap.get(bm.user_id) || [];
+        if (!existing.includes(bm.position_name)) existing.push(bm.position_name);
+        posMap.set(bm.user_id, existing);
+      }
+    }
+
+    // Fallback match by email if user_id missing in mock data
+    for (const m of members) {
+      const matched = (bureauMembers || []).filter(
+        (bm) => bm.user_id === m.id || (bm.email && m.email && bm.email.toLowerCase() === m.email.toLowerCase())
+      );
+      if (matched.length > 0) {
+        idSet.add(m.id);
+        const names = matched.map((bm) => bm.position_name);
+        posMap.set(m.id, Array.from(new Set([...(posMap.get(m.id) || []), ...names])));
+      }
+    }
+
+    const bProfiles = members.filter((m) => idSet.has(m.id));
+    const rMembers = members.filter((m) => !idSet.has(m.id));
+
+    return {
+      bureauUserIds: idSet,
+      bureauPositionByUserId: posMap,
+      bureauProfiles: bProfiles,
+      regularMembers: rMembers,
+    };
+  }, [bureauMembers, members]);
+
+  const showToast = (type: 'success' | 'error', text: string) => {
+    setToast({ type, text });
+    setTimeout(() => setToast(null), 4000);
+  };
+
+  // Create Task Modal state
   const [showCreateModal, setShowCreateModal] = useState(false);
+  const [assignMode, setAssignMode] = useState<AssignMode>('member');
+  const [selectedAssigneeIds, setSelectedAssigneeIds] = useState<string[]>([]);
+  const [assigneeSearch, setAssigneeSearch] = useState('');
   const [newTitle, setNewTitle] = useState('');
   const [newDesc, setNewDesc] = useState('');
   const [newPriority, setNewPriority] = useState<TaskPriority>('medium');
-  const [newAssigneeId, setNewAssigneeId] = useState('');
-  const [newReqVerification, setNewReqVerification] = useState(true);
+  const [newDueAt, setNewDueAt] = useState(() => {
+    const d = new Date(Date.now() + 86400000 * 3);
+    return d.toISOString().slice(0, 10);
+  });
 
+  // Review / Revision Modal state
   const [rejectModalTask, setRejectModalTask] = useState<Task | null>(null);
   const [rejectionNote, setRejectionNote] = useState('');
+  const [busyTaskId, setBusyTaskId] = useState<string | null>(null);
 
+  // Edit / Delete / Discussion Modals
   const [editingTask, setEditingTask] = useState<Task | null>(null);
   const [editTitle, setEditTitle] = useState('');
   const [editDesc, setEditDesc] = useState('');
@@ -76,6 +154,194 @@ export default function TasksPage() {
     role: activeRole,
     bureauPositions: userBureauPositions || [],
     departmentId: (user as any)?.department_id,
+  };
+
+  // Strict visibility: user only ever sees tasks they are authorized to see
+  const visibleTasks = useMemo(() => {
+    return tasks.filter((tk) =>
+      canUserViewTask(tk, user?.id, activeRole, isAdmin, userBureauPositions || [], bureauUserIds)
+    );
+  }, [tasks, user?.id, activeRole, isAdmin, userBureauPositions, bureauUserIds]);
+
+  // Counts on visible tasks
+  const myAssignedTasks = useMemo(
+    () => visibleTasks.filter((tk) => isAssignedToUser(tk, user?.id)),
+    [visibleTasks, user?.id]
+  );
+  const needsMyReviewTasks = useMemo(
+    () =>
+      visibleTasks.filter((tk) =>
+        canUserVerifyTask(tk, user?.id, activeRole, isAdmin, userBureauPositions || [], bureauUserIds)
+      ),
+    [visibleTasks, user?.id, activeRole, isAdmin, userBureauPositions, bureauUserIds]
+  );
+  const bureauAssignedTasks = useMemo(
+    () => visibleTasks.filter((tk) => isBureauAssignedTask(tk, bureauUserIds)),
+    [visibleTasks, bureauUserIds]
+  );
+  const createdByMeTasks = useMemo(
+    () => visibleTasks.filter((tk) => tk.creator_id === user?.id),
+    [visibleTasks, user?.id]
+  );
+
+  // Apply scope tab + search + priority + status filters
+  const scopedTasks = useMemo(() => {
+    switch (scopeTab) {
+      case 'mine':
+        return myAssignedTasks;
+      case 'review':
+        return needsMyReviewTasks;
+      case 'bureau':
+        return bureauAssignedTasks;
+      case 'created':
+        return createdByMeTasks;
+      default:
+        return visibleTasks;
+    }
+  }, [scopeTab, visibleTasks, myAssignedTasks, needsMyReviewTasks, bureauAssignedTasks, createdByMeTasks]);
+
+  const filteredTasks = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return scopedTasks.filter((tk) => {
+      if (q) {
+        const assigneeNames = (tk.assignees || []).map((a) => a.full_name?.toLowerCase() || '').join(' ');
+        const match =
+          tk.title.toLowerCase().includes(q) ||
+          (tk.description || '').toLowerCase().includes(q) ||
+          assigneeNames.includes(q);
+        if (!match) return false;
+      }
+      if (priorityFilter === 'urgent' && tk.priority !== 'urgent') return false;
+      if (statusFilter !== 'all' && tk.status !== statusFilter) return false;
+      return true;
+    });
+  }, [scopedTasks, searchQuery, priorityFilter, statusFilter]);
+
+  const todoTasks = filteredTasks.filter((tk) => tk.status === 'todo');
+  const inProgressTasks = filteredTasks.filter((tk) => tk.status === 'in_progress');
+  const waitingTasks = filteredTasks.filter((tk) => tk.status === 'waiting_verification');
+  const completedTasks = filteredTasks.filter((tk) => tk.status === 'done');
+
+  const activeCount = visibleTasks.filter((tk) => tk.status !== 'done').length;
+  const urgentCount = visibleTasks.filter((tk) => tk.priority === 'urgent' && tk.status !== 'done').length;
+  const totalCompletedCount = visibleTasks.filter((tk) => tk.status === 'done').length;
+
+  const memberById = useMemo(() => {
+    const map = new Map<string, Profile>();
+    for (const m of members) map.set(m.id, m);
+    if (user) map.set(user.id, user);
+    return map;
+  }, [members, user]);
+
+  // Actions
+  const handleStartTask = async (taskId: string) => {
+    setBusyTaskId(taskId);
+    try {
+      const res = await startTask(taskId);
+      if (res.success) {
+        showToast('success', 'Task moved to In Progress.');
+      } else {
+        showToast('error', res.error || 'Could not start task.');
+      }
+    } finally {
+      setBusyTaskId(null);
+    }
+  };
+
+  const handleSubmitTask = async (taskId: string) => {
+    setBusyTaskId(taskId);
+    try {
+      const res = await submitTaskForVerification(taskId);
+      if (res.success) {
+        showToast('success', 'Submitted for verification! Reviewer notified in-app.');
+      } else {
+        showToast('error', res.error || 'Could not submit task.');
+      }
+    } finally {
+      setBusyTaskId(null);
+    }
+  };
+
+  const handleApproveTask = async (taskId: string) => {
+    setBusyTaskId(taskId);
+    try {
+      const res = await verifyTask(taskId, true);
+      if (res.success) {
+        showToast('success', `Task approved! +${res.points || 10} XP awarded.`);
+      } else {
+        showToast('error', res.error || 'You are not authorized to approve this task.');
+      }
+    } finally {
+      setBusyTaskId(null);
+    }
+  };
+
+  const handleRejectTask = async () => {
+    if (!rejectModalTask || !rejectionNote.trim()) return;
+    setBusyTaskId(rejectModalTask.id);
+    try {
+      const res = await verifyTask(rejectModalTask.id, false, rejectionNote.trim());
+      if (res.success) {
+        showToast('success', 'Revision note sent to assignee.');
+        setRejectModalTask(null);
+        setRejectionNote('');
+      } else {
+        showToast('error', res.error || 'Failed to send revision note.');
+      }
+    } finally {
+      setBusyTaskId(null);
+    }
+  };
+
+  const toggleAssigneeSelection = (id: string) => {
+    setSelectedAssigneeIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    );
+  };
+
+  const handleCreateTask = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!isBureauOrAdmin || !newTitle.trim()) return;
+
+    let finalAssignees: Profile[] = [];
+    if (assignMode === 'entire_bureau' && isPresOrAdmin) {
+      // Assign to all Bureau officers (excluding self if there are other bureau members)
+      const others = bureauProfiles.filter((bp) => bp.id !== user?.id);
+      finalAssignees = others.length > 0 ? others : bureauProfiles;
+    } else {
+      finalAssignees = members.filter((m) => selectedAssigneeIds.includes(m.id));
+    }
+
+    if (finalAssignees.length === 0) {
+      showToast('error', 'Please select at least one assignee.');
+      return;
+    }
+
+    addTask({
+      title: newTitle.trim(),
+      description: newDesc.trim() || undefined,
+      status: 'todo',
+      priority: newPriority,
+      creator_id: user?.id || 'usr-default',
+      assignees: finalAssignees,
+      requires_verification: true, // Always require verification!
+      due_at: newDueAt ? new Date(`${newDueAt}T23:59:00`).toISOString() : new Date(Date.now() + 86400000 * 3).toISOString(),
+    });
+
+    showToast(
+      'success',
+      newPriority === 'urgent'
+        ? `Urgent task assigned to ${finalAssignees.length} recipient(s) — in-app + urgent email alert sent.`
+        : `Task assigned to ${finalAssignees.length} recipient(s) — in-app notification sent.`
+    );
+
+    setNewTitle('');
+    setNewDesc('');
+    setNewPriority('medium');
+    setSelectedAssigneeIds([]);
+    setAssigneeSearch('');
+    setAssignMode('member');
+    setShowCreateModal(false);
   };
 
   const openEditModal = (tk: Task) => {
@@ -99,14 +365,14 @@ export default function TasksPage() {
         description: editDesc.trim(),
         priority: editPriority,
         status: editStatus,
-        due_at: editDueAt ? new Date(editDueAt).toISOString() : editingTask.due_at,
+        due_at: editDueAt ? new Date(`${editDueAt}T23:59:00`).toISOString() : editingTask.due_at,
       };
-
       const res = await editTask(editingTask.id, updates, editReason.trim());
       if (res.success) {
+        showToast('success', 'Task updated.');
         setEditingTask(null);
       } else {
-        alert(res.error || 'Failed to update task');
+        showToast('error', res.error || 'Failed to update task.');
       }
     } finally {
       setIsSavingEdit(false);
@@ -115,130 +381,278 @@ export default function TasksPage() {
 
   const handleConfirmDelete = async () => {
     if (!deletingTask || !deleteReason.trim()) return;
-
     setIsDeletingTask(true);
     try {
       const res = await deleteTask(deletingTask.id, deleteReason.trim());
       if (res.success) {
+        showToast('success', 'Task moved to Recycle Bin.');
         setDeletingTask(null);
       } else {
-        alert(res.error || 'Failed to delete task');
+        showToast('error', res.error || 'Failed to delete task.');
       }
     } finally {
       setIsDeletingTask(false);
     }
   };
 
-  const currentUserId = user?.id || 'usr-admin-001';
-  const isMyTask = (tk: Task) =>
-    tk.assignees?.some((a) => a.id === user?.id || a.id === currentUserId) ||
-    tk.creator_id === user?.id ||
-    tk.creator_id === currentUserId;
-
-  const filteredTasks = tasks.filter((tk) => {
-    if (activeRole === 'member' && !isAdmin) {
-      if (!isMyTask(tk)) return false;
-    }
-
-    const matchesSearch =
-      tk.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      (tk.description && tk.description.toLowerCase().includes(searchQuery.toLowerCase()));
-
-    if (!matchesSearch) return false;
-
-    if (priorityFilter === 'urgent' && tk.priority !== 'urgent') return false;
-    if (priorityFilter === 'high' && tk.priority !== 'high' && tk.priority !== 'urgent') return false;
-
-    if (selectedFilter !== 'all' && tk.status !== selectedFilter) return false;
-
-    return true;
-  });
-
-  const todoTasks = filteredTasks.filter((tk) => tk.status === 'todo');
-  const inProgressTasks = filteredTasks.filter((tk) => tk.status === 'in_progress');
-  const waitingTasks = filteredTasks.filter((tk) => tk.status === 'waiting_verification');
-  const completedTasks = filteredTasks.filter((tk) => tk.status === 'done');
-  const urgentCount = filteredTasks.filter((tk) => tk.priority === 'urgent' && tk.status !== 'done').length;
-
-  const handleCreateTask = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!isBureauOrAdmin || !newTitle.trim()) return;
-
-    const assignedMember = members.find((m) => m.id === newAssigneeId);
-
-    addTask({
-      title: newTitle.trim(),
-      description: newDesc.trim() || undefined,
-      status: 'todo',
-      priority: newPriority,
-      creator_id: user?.id || 'usr-default',
-      assignees: assignedMember ? [assignedMember] : user ? [user] : [],
-      requires_verification: newReqVerification,
-      due_at: new Date(Date.now() + 86400000 * 3).toISOString(),
+  // Candidate list for assignee picker inside Create Modal
+  const candidateList = useMemo(() => {
+    const base = assignMode === 'bureau_member' ? bureauProfiles : regularMembers.length > 0 ? regularMembers : members;
+    const q = assigneeSearch.trim().toLowerCase();
+    return base.filter((m) => {
+      if (m.id === user?.id && !isAdmin) return false; // Prevent assigning to yourself when delegating
+      if (!q) return true;
+      const pos = (bureauPositionByUserId.get(m.id) || []).join(' ').toLowerCase();
+      return (
+        (m.full_name || '').toLowerCase().includes(q) ||
+        (m.student_id || '').toLowerCase().includes(q) ||
+        pos.includes(q)
+      );
     });
-
-    setNewTitle('');
-    setNewDesc('');
-    setNewAssigneeId('');
-    setShowCreateModal(false);
-  };
+  }, [assignMode, bureauProfiles, regularMembers, members, assigneeSearch, user?.id, isAdmin, bureauPositionByUserId]);
 
   return (
     <AppShell>
-      <div className="pt-4 sm:pt-6 flex flex-col gap-4 max-w-5xl mx-auto w-full stagger-children">
-        {/* Page Header + Overview Metrics */}
-        <section className="surface-card p-4 sm:p-5 flex flex-col gap-4">
+      <div className="pt-4 sm:pt-6 flex flex-col gap-4 max-w-6xl mx-auto w-full pb-12">
+        {/* Toast feedback */}
+        {toast && (
+          <div
+            className={`px-4 py-3 rounded-2xl border text-xs font-semibold flex items-center justify-between gap-2 shadow-sm animate-card-rise ${
+              toast.type === 'success'
+                ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                : 'bg-rose-50 border-rose-200 text-rose-900'
+            }`}
+          >
+            <div className="flex items-center gap-2">
+              {toast.type === 'success' ? (
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+              ) : (
+                <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
+              )}
+              <span>{toast.text}</span>
+            </div>
+            <button onClick={() => setToast(null)} className="opacity-60 hover:opacity-100">
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
+
+        {/* Executive Header & Clickable KPI Strip */}
+        <section className="bg-white rounded-3xl border border-slate-200/80 shadow-2xs p-5 sm:p-6 flex flex-col gap-5">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
-              <h1 className="font-bold text-lg sm:text-xl text-slate-900 tracking-[-0.02em]">{t('tasks.title')}</h1>
-              <p className="text-xs text-slate-500 mt-0.5">Track deliverables, team assignments, and review status</p>
+              <div className="flex items-center gap-2">
+                <h1 className="font-extrabold text-lg sm:text-xl text-slate-900 tracking-[-0.02em]">
+                  {t('tasks.title')}
+                </h1>
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-[#0b6b4d] border border-emerald-200/80">
+                  <ShieldCheck className="w-3 h-3" />
+                  {isPresOrAdmin ? 'Executive Oversight' : isBureauOrAdmin ? 'Bureau Workspace' : 'Personal Workspace'}
+                </span>
+              </div>
+              <p className="text-xs text-slate-500 mt-1">
+                {isPresOrAdmin
+                  ? 'Assign tasks to members or Bureau officers, review submissions, and award verified XP.'
+                  : isBureauOrAdmin
+                  ? 'Manage your assigned tasks, delegate to members, and verify member deliverables.'
+                  : 'Complete your assigned deliverables and submit them for Bureau verification to earn XP.'}
+              </p>
             </div>
+
             {isBureauOrAdmin && (
               <button
-                onClick={() => setShowCreateModal(true)}
-                className="self-start sm:self-auto px-3.5 py-2 rounded-xl bg-[#0b6b4d] text-white font-semibold text-xs flex items-center gap-1.5 hover:bg-[#08543c] transition-colors shadow-2xs"
+                onClick={() => {
+                  setAssignMode(isPresOrAdmin ? 'bureau_member' : 'member');
+                  setSelectedAssigneeIds([]);
+                  setShowCreateModal(true);
+                }}
+                className="self-start sm:self-auto px-4 py-2.5 rounded-xl bg-[#0b6b4d] text-white font-semibold text-xs flex items-center gap-2 hover:bg-[#08543c] transition-all shadow-sm"
               >
                 <Plus className="w-4 h-4" />
-                <span>Assign new task</span>
+                <span>{isPresOrAdmin ? 'Assign Task (Member / Bureau)' : 'Assign Member Task'}</span>
               </button>
             )}
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 tabular-nums">
-            <div className="p-3 rounded-xl bg-[#f7f8f6] border border-slate-200/70 flex flex-col">
-              <span className="text-[11px] font-medium text-slate-500">{t('common.active')}</span>
-              <span className="text-xl font-bold text-slate-900 mt-0.5">
-                {filteredTasks.filter((tk) => tk.status !== 'done').length}
-              </span>
-            </div>
-            <div className="p-3 rounded-xl bg-rose-50/50 border border-rose-200/60 flex flex-col">
-              <span className="text-[11px] font-medium text-rose-700 inline-flex items-center gap-1">
+          {/* Clickable KPI Cards */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 tabular-nums">
+            <button
+              type="button"
+              onClick={() => {
+                setScopeTab('all');
+                setStatusFilter('all');
+                setPriorityFilter('all');
+              }}
+              className="text-left p-3.5 rounded-2xl bg-slate-50/80 hover:bg-slate-100/80 border border-slate-200/70 transition-all"
+            >
+              <span className="text-[11px] font-semibold text-slate-500">{t('common.active')}</span>
+              <div className="flex items-baseline justify-between mt-1">
+                <span className="text-2xl font-extrabold text-slate-900">{activeCount}</span>
+                <span className="text-[10px] font-medium text-slate-400">Open tasks</span>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setScopeTab('all');
+                setStatusFilter('all');
+                setPriorityFilter((prev) => (prev === 'urgent' ? 'all' : 'urgent'));
+              }}
+              className={`text-left p-3.5 rounded-2xl border transition-all ${
+                priorityFilter === 'urgent'
+                  ? 'bg-rose-100/70 border-rose-300 ring-2 ring-rose-500/20'
+                  : 'bg-rose-50/60 hover:bg-rose-50 border-rose-200/70'
+              }`}
+            >
+              <span className="text-[11px] font-semibold text-rose-700 inline-flex items-center gap-1">
+                <Flame className="w-3.5 h-3.5 text-rose-600" />
                 {t('common.urgent')}
-                {urgentCount > 0 && <Flame className="w-3 h-3 text-rose-600" />}
               </span>
-              <span className="text-xl font-bold text-rose-700 mt-0.5">{urgentCount}</span>
-            </div>
-            <div className="p-3 rounded-xl bg-amber-50/50 border border-amber-200/60 flex flex-col">
-              <span className="text-[11px] font-medium text-amber-800">{t('tasks.statusInReview')}</span>
-              <span className="text-xl font-bold text-amber-900 mt-0.5">{waitingTasks.length}</span>
-            </div>
-            <div className="p-3 rounded-xl bg-emerald-50/50 border border-emerald-200/60 flex flex-col">
-              <span className="text-[11px] font-medium text-emerald-800">{t('tasks.statusCompleted')}</span>
-              <span className="text-xl font-bold text-[#0b6b4d] mt-0.5">{completedTasks.length}</span>
-            </div>
+              <div className="flex items-baseline justify-between mt-1">
+                <span className="text-2xl font-extrabold text-rose-700">{urgentCount}</span>
+                <span className="text-[10px] font-medium text-rose-600/80">Email alert</span>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                if (isBureauOrAdmin && needsMyReviewTasks.length > 0) {
+                  setScopeTab('review');
+                  setStatusFilter('all');
+                } else {
+                  setScopeTab('all');
+                  setStatusFilter('waiting_verification');
+                }
+                setPriorityFilter('all');
+              }}
+              className={`text-left p-3.5 rounded-2xl border transition-all ${
+                scopeTab === 'review' || statusFilter === 'waiting_verification'
+                  ? 'bg-amber-100/70 border-amber-300 ring-2 ring-amber-500/20'
+                  : 'bg-amber-50/60 hover:bg-amber-50 border-amber-200/70'
+              }`}
+            >
+              <span className="text-[11px] font-semibold text-amber-800 inline-flex items-center gap-1">
+                <ShieldCheck className="w-3.5 h-3.5 text-amber-600" />
+                {isBureauOrAdmin ? 'Waiting My Review' : t('tasks.statusInReview')}
+              </span>
+              <div className="flex items-baseline justify-between mt-1">
+                <span className="text-2xl font-extrabold text-amber-900">
+                  {isBureauOrAdmin ? needsMyReviewTasks.length : visibleTasks.filter((tk) => tk.status === 'waiting_verification').length}
+                </span>
+                <span className="text-[10px] font-medium text-amber-700/80">Verification</span>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setScopeTab('all');
+                setStatusFilter('done');
+                setPriorityFilter('all');
+              }}
+              className={`text-left p-3.5 rounded-2xl border transition-all ${
+                statusFilter === 'done'
+                  ? 'bg-emerald-100/70 border-emerald-300 ring-2 ring-emerald-500/20'
+                  : 'bg-emerald-50/60 hover:bg-emerald-50 border-emerald-200/70'
+              }`}
+            >
+              <span className="text-[11px] font-semibold text-emerald-800 inline-flex items-center gap-1">
+                <Award className="w-3.5 h-3.5 text-[#0b6b4d]" />
+                {t('tasks.statusCompleted')}
+              </span>
+              <div className="flex items-baseline justify-between mt-1">
+                <span className="text-2xl font-extrabold text-[#0b6b4d]">{totalCompletedCount}</span>
+                <span className="text-[10px] font-medium text-emerald-700/80">Verified</span>
+              </div>
+            </button>
           </div>
         </section>
 
-        {/* Search, View Switcher & Status Filters */}
-        <section className="flex flex-col gap-2.5">
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-            <div className="flex-1 flex items-center bg-white px-3.5 py-2 rounded-xl border border-slate-200/90 shadow-2xs focus-within:border-emerald-600 focus-within:ring-2 focus-within:ring-emerald-600/15 transition-all">
+        {/* Pending Verification Spotlight Banner (when reviewer has items to verify) */}
+        {isBureauOrAdmin && needsMyReviewTasks.length > 0 && scopeTab !== 'review' && (
+          <div className="rounded-2xl bg-amber-50/80 border border-amber-200/90 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-xl bg-amber-100 text-amber-800 flex items-center justify-center shrink-0">
+                <ShieldCheck className="w-4 h-4" />
+              </div>
+              <div>
+                <p className="text-xs font-bold text-amber-950">
+                  {needsMyReviewTasks.length} submitted {needsMyReviewTasks.length === 1 ? 'task needs' : 'tasks need'} your verification
+                </p>
+                <p className="text-[11px] text-amber-800/90">
+                  Review deliverables to approve completion and credit member XP.
+                </p>
+              </div>
+            </div>
+            <button
+              onClick={() => {
+                setScopeTab('review');
+                setStatusFilter('all');
+                setPriorityFilter('all');
+              }}
+              className="self-start sm:self-auto px-3.5 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold transition-colors shrink-0"
+            >
+              Review now
+            </button>
+          </div>
+        )}
+
+        {/* Scope Tabs + Search + View Switcher + Status Pills */}
+        <section className="flex flex-col gap-3">
+          {/* Scope Tabs */}
+          {isBureauOrAdmin && (
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+              {(
+                [
+                  { key: 'all', label: 'All Visible', count: visibleTasks.length },
+                  { key: 'mine', label: 'Assigned to Me', count: myAssignedTasks.length },
+                  { key: 'review', label: 'Needs My Review', count: needsMyReviewTasks.length, highlight: needsMyReviewTasks.length > 0 },
+                  ...(isPresOrAdmin || bureauAssignedTasks.length > 0
+                    ? [{ key: 'bureau' as ScopeTab, label: 'Bureau Tasks', count: bureauAssignedTasks.length }]
+                    : []),
+                  { key: 'created', label: 'Assigned by Me', count: createdByMeTasks.length },
+                ] as { key: ScopeTab; label: string; count: number; highlight?: boolean }[]
+              ).map((tab) => (
+                <button
+                  key={tab.key}
+                  onClick={() => {
+                    setScopeTab(tab.key);
+                    setStatusFilter('all');
+                  }}
+                  className={`px-3.5 py-2 rounded-xl text-xs font-semibold transition-all shrink-0 flex items-center gap-1.5 border ${
+                    scopeTab === tab.key
+                      ? 'bg-[#0b6b4d] text-white border-[#0b6b4d] shadow-2xs'
+                      : 'bg-white text-slate-600 border-slate-200/90 hover:bg-slate-50'
+                  }`}
+                >
+                  <span>{tab.label}</span>
+                  <span
+                    className={`px-1.5 py-0.5 rounded-md text-[10px] font-bold tabular-nums ${
+                      scopeTab === tab.key
+                        ? 'bg-white/20 text-white'
+                        : tab.highlight
+                        ? 'bg-amber-100 text-amber-900'
+                        : 'bg-slate-100 text-slate-500'
+                    }`}
+                  >
+                    {tab.count}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+
+          {/* Search + View Toggle */}
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+            <div className="flex-1 flex items-center bg-white px-3.5 py-2.5 rounded-xl border border-slate-200/90 shadow-2xs focus-within:border-[#0b6b4d] focus-within:ring-2 focus-within:ring-emerald-600/15 transition-all">
               <Search className="w-4 h-4 text-slate-400 shrink-0" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search tasks by title or topic..."
+                placeholder="Search by task title, description, or assignee..."
                 className="w-full bg-transparent border-0 p-0 pl-2.5 focus:outline-none focus:ring-0 text-slate-900 placeholder:text-slate-400 text-xs"
               />
               {searchQuery && (
@@ -248,7 +662,7 @@ export default function TasksPage() {
               )}
             </div>
 
-            <div className="flex items-center bg-slate-200/60 p-1 rounded-xl self-start sm:self-auto shrink-0">
+            <div className="flex items-center bg-slate-200/70 p-1 rounded-xl self-start sm:self-auto shrink-0">
               <button
                 onClick={() => setViewMode('list')}
                 className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
@@ -270,21 +684,22 @@ export default function TasksPage() {
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1 tabular-nums">
+          {/* Status Filter Chips */}
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 tabular-nums">
             {(
               [
-                { key: 'all', label: `All (${tasks.length})` },
-                { key: 'todo', label: `To do (${todoTasks.length})` },
-                { key: 'in_progress', label: `In progress (${inProgressTasks.length})` },
-                { key: 'waiting_verification', label: `In review (${waitingTasks.length})` },
-                { key: 'done', label: `Completed (${completedTasks.length})` },
+                { key: 'all', label: `All (${scopedTasks.length})` },
+                { key: 'todo', label: `To do (${scopedTasks.filter((x) => x.status === 'todo').length})` },
+                { key: 'in_progress', label: `In progress (${scopedTasks.filter((x) => x.status === 'in_progress').length})` },
+                { key: 'waiting_verification', label: `In review (${scopedTasks.filter((x) => x.status === 'waiting_verification').length})` },
+                { key: 'done', label: `Completed (${scopedTasks.filter((x) => x.status === 'done').length})` },
               ] as const
             ).map((f) => (
               <button
                 key={f.key}
-                onClick={() => setSelectedFilter(f.key)}
+                onClick={() => setStatusFilter(f.key)}
                 className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all shrink-0 border ${
-                  selectedFilter === f.key
+                  statusFilter === f.key
                     ? 'bg-slate-900 text-white border-slate-900'
                     : 'bg-white text-slate-600 border-slate-200/90 hover:bg-slate-50'
                 }`}
@@ -292,40 +707,79 @@ export default function TasksPage() {
                 {f.label}
               </button>
             ))}
+
+            {priorityFilter === 'urgent' && (
+              <button
+                onClick={() => setPriorityFilter('all')}
+                className="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-rose-100 text-rose-800 border border-rose-200 flex items-center gap-1 shrink-0"
+              >
+                <Flame className="w-3 h-3" />
+                <span>Urgent only</span>
+                <X className="w-3 h-3" />
+              </button>
+            )}
           </div>
         </section>
 
-        {/* Tasks List vs Mobile-Swipeable Kanban Board */}
+        {/* Tasks List vs Kanban Board */}
         {viewMode === 'list' ? (
-          <div className="flex flex-col gap-2.5 stagger-children">
+          <div className="flex flex-col gap-2.5">
             {filteredTasks.length > 0 ? (
-              filteredTasks.map((task) => (
-                <TaskListItem
-                  key={task.id}
-                  task={task}
-                  isBureauOrAdmin={isBureauOrAdmin}
-                  currentUserId={user?.id}
-                  canEdit={canEditTask(permCtx, task)}
-                  canDelete={canDeleteTask(permCtx, task)}
-                  onEdit={() => openEditModal(task)}
-                  onDelete={() => {
-                    setDeletingTask(task);
-                    setDeleteReason('');
-                  }}
-                  onSubmit={() => submitTaskForVerification(task.id)}
-                  onApprove={() => verifyTask(task.id, true)}
-                  onReject={() => setRejectModalTask(task)}
-                  onDiscuss={() => setDiscussingTask(task)}
-                />
-              ))
+              filteredTasks.map((task) => {
+                const isBureauTask = isBureauAssignedTask(task, bureauUserIds);
+                const canSubmit = canUserSubmitTask(task, user?.id, isAdmin);
+                const canVerify = canUserVerifyTask(
+                  task,
+                  user?.id,
+                  activeRole,
+                  isAdmin,
+                  userBureauPositions || [],
+                  bureauUserIds
+                );
+                const creatorProfile = task.creator_id ? memberById.get(task.creator_id) : undefined;
+                const creatorName = creatorProfile?.full_name || (task.creator as any)?.full_name;
+
+                return (
+                  <TaskListItem
+                    key={task.id}
+                    task={task}
+                    isBureauTask={isBureauTask}
+                    creatorName={creatorName}
+                    bureauPositionByUserId={bureauPositionByUserId}
+                    canStart={canSubmit && task.status === 'todo'}
+                    canSubmit={canSubmit}
+                    canVerify={canVerify}
+                    canEdit={canEditTask(permCtx, task)}
+                    canDelete={canDeleteTask(permCtx, task)}
+                    isBusy={busyTaskId === task.id}
+                    onStart={() => handleStartTask(task.id)}
+                    onSubmit={() => handleSubmitTask(task.id)}
+                    onApprove={() => handleApproveTask(task.id)}
+                    onReject={() => setRejectModalTask(task)}
+                    onEdit={() => openEditModal(task)}
+                    onDelete={() => {
+                      setDeletingTask(task);
+                      setDeleteReason('');
+                    }}
+                    onDiscuss={() => setDiscussingTask(task)}
+                  />
+                );
+              })
             ) : (
-              <div className="surface-card p-10 text-center text-slate-400 text-xs">
-                No tasks match your current filters.
+              <div className="bg-white rounded-3xl border border-slate-200/80 p-12 text-center flex flex-col items-center gap-2">
+                <div className="w-11 h-11 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center">
+                  <CheckCircle2 className="w-5 h-5" />
+                </div>
+                <p className="text-sm font-bold text-slate-800">No tasks in this view</p>
+                <p className="text-xs text-slate-500 max-w-xs">
+                  {scopeTab === 'review'
+                    ? 'All submitted tasks have been verified. Nothing waiting on you right now.'
+                    : 'No tasks match your current filters.'}
+                </p>
               </div>
             )}
           </div>
         ) : (
-          /* Horizontal snap scroll on mobile/tablet, 4-column grid on desktop */
           <div className="flex lg:grid lg:grid-cols-4 gap-3 overflow-x-auto lg:overflow-visible snap-x snap-mandatory pb-3 no-scrollbar -mx-1 px-1">
             {[
               { title: 'To do', items: todoTasks, dot: 'bg-slate-400' },
@@ -335,7 +789,7 @@ export default function TasksPage() {
             ].map((col) => (
               <div
                 key={col.title}
-                className="min-w-[268px] sm:min-w-[280px] lg:min-w-0 snap-start bg-slate-100/80 border border-slate-200/70 rounded-2xl p-3 flex flex-col gap-2.5"
+                className="min-w-[272px] sm:min-w-[285px] lg:min-w-0 snap-start bg-slate-100/80 border border-slate-200/70 rounded-2xl p-3 flex flex-col gap-2.5"
               >
                 <div className="flex items-center justify-between px-1">
                   <div className="flex items-center gap-2">
@@ -350,24 +804,41 @@ export default function TasksPage() {
                     Empty
                   </div>
                 ) : (
-                  col.items.map((task) => (
-                    <TaskBoardCard
-                      key={task.id}
-                      task={task}
-                      isBureauOrAdmin={isBureauOrAdmin}
-                      canEdit={canEditTask(permCtx, task)}
-                      canDelete={canDeleteTask(permCtx, task)}
-                      onEdit={() => openEditModal(task)}
-                      onDelete={() => {
-                        setDeletingTask(task);
-                        setDeleteReason('');
-                      }}
-                      onSubmit={col.title === 'To do' || col.title === 'In progress' ? () => submitTaskForVerification(task.id) : undefined}
-                      onApprove={col.title === 'In review' ? () => verifyTask(task.id, true) : undefined}
-                      onReject={col.title === 'In review' ? () => setRejectModalTask(task) : undefined}
-                      onDiscuss={() => setDiscussingTask(task)}
-                    />
-                  ))
+                  col.items.map((task) => {
+                    const isBureauTask = isBureauAssignedTask(task, bureauUserIds);
+                    const canSubmit = canUserSubmitTask(task, user?.id, isAdmin);
+                    const canVerify = canUserVerifyTask(
+                      task,
+                      user?.id,
+                      activeRole,
+                      isAdmin,
+                      userBureauPositions || [],
+                      bureauUserIds
+                    );
+                    return (
+                      <TaskBoardCard
+                        key={task.id}
+                        task={task}
+                        isBureauTask={isBureauTask}
+                        canStart={canSubmit && task.status === 'todo'}
+                        canSubmit={canSubmit}
+                        canVerify={canVerify}
+                        canEdit={canEditTask(permCtx, task)}
+                        canDelete={canDeleteTask(permCtx, task)}
+                        isBusy={busyTaskId === task.id}
+                        onStart={() => handleStartTask(task.id)}
+                        onSubmit={() => handleSubmitTask(task.id)}
+                        onApprove={() => handleApproveTask(task.id)}
+                        onReject={() => setRejectModalTask(task)}
+                        onEdit={() => openEditModal(task)}
+                        onDelete={() => {
+                          setDeletingTask(task);
+                          setDeleteReason('');
+                        }}
+                        onDiscuss={() => setDiscussingTask(task)}
+                      />
+                    );
+                  })
                 )}
               </div>
             ))}
@@ -375,13 +846,13 @@ export default function TasksPage() {
         )}
       </div>
 
-      {/* Revision Modal */}
+      {/* Request Changes / Revision Modal */}
       <Modal
         isOpen={Boolean(rejectModalTask)}
         onClose={() => setRejectModalTask(null)}
         maxWidth="sm"
         title="Request changes"
-        subtitle="Send revision notes back to the assignee"
+        subtitle="Send clear revision feedback back to the assignee"
         footer={
           <>
             <button
@@ -393,45 +864,44 @@ export default function TasksPage() {
             </button>
             <button
               type="button"
-              disabled={!rejectionNote.trim()}
-              onClick={async () => {
-                if (!rejectModalTask) return;
-                await verifyTask(rejectModalTask.id, false, rejectionNote);
-                setRejectModalTask(null);
-                setRejectionNote('');
-              }}
+              disabled={!rejectionNote.trim() || busyTaskId === rejectModalTask?.id}
+              onClick={handleRejectTask}
               className="px-4 py-2 text-xs font-semibold rounded-xl bg-rose-600 text-white hover:bg-rose-700 disabled:opacity-50"
             >
-              Send note
+              Send feedback
             </button>
           </>
         }
       >
         {rejectModalTask && (
           <div className="flex flex-col gap-3">
-            <p className="text-xs text-slate-500 leading-relaxed">
-              Share what needs to be updated on <strong className="text-slate-800">{rejectModalTask.title}</strong>.
+            <p className="text-xs text-slate-600 leading-relaxed">
+              Explain what needs to be updated on <strong className="text-slate-900">{rejectModalTask.title}</strong>. The task will return to <em>To do</em> and the assignee will receive an in-app notification.
             </p>
             <textarea
               rows={3}
               required
               value={rejectionNote}
               onChange={(e) => setRejectionNote(e.target.value)}
-              placeholder="e.g. Please format the slides with the chapter template."
-              className="w-full px-3.5 py-2.5 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600"
+              placeholder="e.g. Please include the final budget breakdown before approval."
+              className="w-full px-3.5 py-2.5 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-[#0b6b4d]"
             />
           </div>
         )}
       </Modal>
 
-      {/* Create Task Modal */}
+      {/* Create Task Modal (Members / Specific Bureau Officer / Entire Bureau) */}
       <Modal
         isOpen={Boolean(showCreateModal && isBureauOrAdmin)}
         onClose={() => setShowCreateModal(false)}
         maxWidth="lg"
         icon={<Plus className="w-4 h-4" />}
         title="Assign New Task"
-        subtitle="Delegate an operational deliverable to a member"
+        subtitle={
+          isPresOrAdmin
+            ? 'Delegate to club members, a specific Bureau officer, or the entire Bureau'
+            : 'Delegate an operational deliverable to club members'
+        }
         footer={
           <>
             <button
@@ -446,76 +916,218 @@ export default function TasksPage() {
               form="create-task-modal-form"
               className="px-4 py-2 text-xs font-semibold rounded-xl bg-[#0b6b4d] text-white hover:bg-[#08543c] shadow-xs"
             >
-              Create task
+              Assign task
             </button>
           </>
         }
       >
-        <form id="create-task-modal-form" onSubmit={handleCreateTask} className="flex flex-col gap-3.5">
+        <form id="create-task-modal-form" onSubmit={handleCreateTask} className="flex flex-col gap-4">
+          {/* Target Audience Mode (President / Admin gets Bureau options) */}
+          {isPresOrAdmin && (
+            <div>
+              <label className="text-xs font-semibold text-slate-700 block mb-1.5">Assign To</label>
+              <div className="grid grid-cols-3 gap-2">
+                {(
+                  [
+                    { key: 'member', label: 'Club Member(s)', icon: UserCheck },
+                    { key: 'bureau_member', label: 'Bureau Officer(s)', icon: ShieldCheck },
+                    { key: 'entire_bureau', label: 'Entire Bureau', icon: Users },
+                  ] as const
+                ).map((opt) => {
+                  const Icon = opt.icon;
+                  const active = assignMode === opt.key;
+                  return (
+                    <button
+                      key={opt.key}
+                      type="button"
+                      onClick={() => {
+                        setAssignMode(opt.key);
+                        setSelectedAssigneeIds([]);
+                        setAssigneeSearch('');
+                      }}
+                      className={`p-2.5 rounded-xl border text-left transition-all flex flex-col gap-1 ${
+                        active
+                          ? 'bg-emerald-50 border-[#0b6b4d] text-[#0b6b4d] ring-1 ring-[#0b6b4d]/20'
+                          : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+                      }`}
+                    >
+                      <Icon className="w-4 h-4" />
+                      <span className="text-[11px] font-bold leading-tight">{opt.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           <div>
-            <label className="text-xs font-semibold text-slate-700">Title *</label>
+            <label className="text-xs font-semibold text-slate-700">Task Title *</label>
             <input
               type="text"
               required
               value={newTitle}
               onChange={(e) => setNewTitle(e.target.value)}
-              placeholder="e.g. Prepare workshop mentor briefing"
-              className="w-full mt-1.5 px-3.5 py-2.5 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600"
+              placeholder="e.g. Prepare Q2 partnership pitch deck"
+              className="w-full mt-1.5 px-3.5 py-2.5 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-[#0b6b4d]"
             />
           </div>
 
           <div>
-            <label className="text-xs font-semibold text-slate-700">Description</label>
+            <label className="text-xs font-semibold text-slate-700">Description & Deliverables</label>
             <textarea
-              rows={3}
+              rows={2}
               value={newDesc}
               onChange={(e) => setNewDesc(e.target.value)}
-              placeholder="Instructions and expected deliverables..."
-              className="w-full mt-1.5 px-3.5 py-2.5 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600"
+              placeholder="Expected outcome, links, or guidelines..."
+              className="w-full mt-1.5 px-3.5 py-2.5 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-[#0b6b4d]"
             />
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          {/* Priority + Due Date */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="text-xs font-semibold text-slate-700">Priority</label>
               <select
                 value={newPriority}
-                onChange={(e) => setNewPriority(e.target.value as any)}
+                onChange={(e) => setNewPriority(e.target.value as TaskPriority)}
                 className="w-full mt-1.5 px-3.5 py-2.5 text-xs rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-600/20"
               >
-                <option value="low">Low (10 XP)</option>
-                <option value="medium">Medium (10 XP)</option>
-                <option value="high">High (20 XP)</option>
-                <option value="urgent">Urgent (20 XP)</option>
+                <option value="low">Low — 10 XP (In-app notification)</option>
+                <option value="medium">Medium — 10 XP (In-app notification)</option>
+                <option value="high">High — 20 XP (In-app notification)</option>
+                <option value="urgent">Urgent — 20 XP (In-app + Email alert)</option>
               </select>
             </div>
 
             <div>
-              <label className="text-xs font-semibold text-slate-700">Assignee</label>
-              <select
-                value={newAssigneeId}
-                onChange={(e) => setNewAssigneeId(e.target.value)}
+              <label className="text-xs font-semibold text-slate-700">Due Date</label>
+              <input
+                type="date"
+                value={newDueAt}
+                onChange={(e) => setNewDueAt(e.target.value)}
                 className="w-full mt-1.5 px-3.5 py-2.5 text-xs rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-600/20"
-              >
-                <option value="">Assign to yourself...</option>
-                {members.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.full_name} ({m.student_id})
-                  </option>
-                ))}
-              </select>
+              />
             </div>
           </div>
 
-          <label className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50/70 text-xs text-slate-700 font-medium cursor-pointer select-none">
-            <input
-              type="checkbox"
-              checked={newReqVerification}
-              onChange={(e) => setNewReqVerification(e.target.checked)}
-              className="rounded text-[#0b6b4d] focus:ring-emerald-600"
-            />
-            <span>Require bureau review before awarding XP</span>
-          </label>
+          {/* Assignee Selector */}
+          {assignMode === 'entire_bureau' && isPresOrAdmin ? (
+            <div className="p-3.5 rounded-2xl bg-emerald-50/70 border border-emerald-200/80 flex flex-col gap-2">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-emerald-950 flex items-center gap-1.5">
+                  <Users className="w-4 h-4 text-[#0b6b4d]" />
+                  All Active Bureau Officers ({bureauProfiles.filter((bp) => bp.id !== user?.id).length || bureauProfiles.length})
+                </span>
+                <span className="text-[10px] font-semibold text-emerald-700 bg-white px-2 py-0.5 rounded-full border border-emerald-200">
+                  President Verification Required
+                </span>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {(bureauProfiles.filter((bp) => bp.id !== user?.id).length > 0
+                  ? bureauProfiles.filter((bp) => bp.id !== user?.id)
+                  : bureauProfiles
+                ).map((bp) => (
+                  <span
+                    key={bp.id}
+                    className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white border border-emerald-200/80 text-[11px] font-medium text-slate-700"
+                  >
+                    <span>{bp.full_name}</span>
+                    {bureauPositionByUserId.get(bp.id)?.[0] && (
+                      <span className="text-[10px] text-emerald-700 font-semibold">
+                        · {bureauPositionByUserId.get(bp.id)?.[0]}
+                      </span>
+                    )}
+                  </span>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <div className="flex flex-col gap-2">
+              <div className="flex items-center justify-between">
+                <label className="text-xs font-semibold text-slate-700">
+                  {assignMode === 'bureau_member' ? 'Select Bureau Officer(s) *' : 'Select Member(s) *'}
+                </label>
+                {selectedAssigneeIds.length > 0 && (
+                  <span className="text-[11px] font-semibold text-[#0b6b4d]">
+                    {selectedAssigneeIds.length} selected
+                  </span>
+                )}
+              </div>
+
+              <div className="flex items-center bg-slate-50 px-3 py-2 rounded-xl border border-slate-200">
+                <Search className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                <input
+                  type="text"
+                  value={assigneeSearch}
+                  onChange={(e) => setAssigneeSearch(e.target.value)}
+                  placeholder={assignMode === 'bureau_member' ? 'Search officer or position...' : 'Search member name or ID...'}
+                  className="w-full bg-transparent border-0 p-0 pl-2 text-xs focus:outline-none text-slate-800 placeholder:text-slate-400"
+                />
+              </div>
+
+              <div className="max-h-44 overflow-y-auto rounded-xl border border-slate-200 divide-y divide-slate-100 bg-white">
+                {candidateList.length === 0 ? (
+                  <div className="p-4 text-center text-xs text-slate-400">No matching profiles found.</div>
+                ) : (
+                  candidateList.map((m) => {
+                    const checked = selectedAssigneeIds.includes(m.id);
+                    const posLabel = bureauPositionByUserId.get(m.id)?.join(', ');
+                    return (
+                      <button
+                        key={m.id}
+                        type="button"
+                        onClick={() => toggleAssigneeSelection(m.id)}
+                        className={`w-full px-3 py-2.5 text-left flex items-center justify-between gap-2 transition-colors ${
+                          checked ? 'bg-emerald-50/70' : 'hover:bg-slate-50'
+                        }`}
+                      >
+                        <div className="min-w-0">
+                          <p className="text-xs font-semibold text-slate-900 truncate">{m.full_name}</p>
+                          <p className="text-[11px] text-slate-500 truncate">
+                            {posLabel ? posLabel : m.student_id || m.email}
+                          </p>
+                        </div>
+                        <div
+                          className={`w-4.5 h-4.5 rounded-md border flex items-center justify-center shrink-0 ${
+                            checked ? 'bg-[#0b6b4d] border-[#0b6b4d] text-white' : 'border-slate-300 bg-white'
+                          }`}
+                        >
+                          {checked && <CheckCircle className="w-3 h-3" />}
+                        </div>
+                      </button>
+                    );
+                  })
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Notification & Verification Policy Pill */}
+          <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/80 flex flex-col gap-1.5 text-[11px] text-slate-600">
+            <div className="flex items-center gap-1.5 font-semibold text-slate-800">
+              <ShieldCheck className="w-3.5 h-3.5 text-[#0b6b4d]" />
+              <span>
+                {assignMode === 'member'
+                  ? 'Verification required: A Bureau officer must approve before completion & XP.'
+                  : 'Verification required: President / Creator must approve Bureau work before completion.'}
+              </span>
+            </div>
+            <div className="flex items-center gap-1.5 text-slate-500">
+              {newPriority === 'urgent' ? (
+                <>
+                  <Mail className="w-3.5 h-3.5 text-rose-600" />
+                  <span className="text-rose-700 font-medium">
+                    Urgent priority: sends an immediate email + in-app notification.
+                  </span>
+                </>
+              ) : (
+                <>
+                  <Bell className="w-3.5 h-3.5 text-emerald-600" />
+                  <span>In-app notification only (no email spam for non-urgent tasks).</span>
+                </>
+              )}
+            </div>
+          </div>
         </form>
       </Modal>
 
@@ -526,7 +1138,7 @@ export default function TasksPage() {
         maxWidth="lg"
         icon={<Pencil className="w-4 h-4" />}
         title="Edit Task"
-        subtitle="Changes are saved to the activity log"
+        subtitle="Changes are logged in the activity audit trail"
         footer={
           <>
             <button
@@ -555,7 +1167,7 @@ export default function TasksPage() {
               required
               value={editTitle}
               onChange={(e) => setEditTitle(e.target.value)}
-              className="w-full mt-1.5 px-3.5 py-2.5 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-600"
+              className="w-full mt-1.5 px-3.5 py-2.5 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-[#0b6b4d]"
             />
           </div>
 
@@ -565,7 +1177,7 @@ export default function TasksPage() {
               rows={2}
               value={editDesc}
               onChange={(e) => setEditDesc(e.target.value)}
-              className="w-full mt-1.5 px-3.5 py-2.5 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-600"
+              className="w-full mt-1.5 px-3.5 py-2.5 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-[#0b6b4d]"
             />
           </div>
 
@@ -574,7 +1186,7 @@ export default function TasksPage() {
               <label className="text-xs font-semibold text-slate-700">Priority</label>
               <select
                 value={editPriority}
-                onChange={(e) => setEditPriority(e.target.value as any)}
+                onChange={(e) => setEditPriority(e.target.value as TaskPriority)}
                 className="w-full mt-1.5 px-3 py-2.5 text-xs rounded-xl border border-slate-200 bg-white"
               >
                 <option value="low">Low</option>
@@ -587,13 +1199,13 @@ export default function TasksPage() {
               <label className="text-xs font-semibold text-slate-700">Status</label>
               <select
                 value={editStatus}
-                onChange={(e) => setEditStatus(e.target.value as any)}
+                onChange={(e) => setEditStatus(e.target.value as TaskStatus)}
                 className="w-full mt-1.5 px-3 py-2.5 text-xs rounded-xl border border-slate-200 bg-white"
               >
                 <option value="todo">To do</option>
                 <option value="in_progress">In progress</option>
                 <option value="waiting_verification">In review</option>
-                <option value="done">Completed</option>
+                {isPresOrAdmin && <option value="done">Completed</option>}
               </select>
             </div>
             <div>
@@ -602,7 +1214,7 @@ export default function TasksPage() {
                 type="date"
                 value={editDueAt}
                 onChange={(e) => setEditDueAt(e.target.value)}
-                className="w-full mt-1.5 px-3 py-2.5 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-600"
+                className="w-full mt-1.5 px-3 py-2.5 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-[#0b6b4d]"
               />
             </div>
           </div>
@@ -618,7 +1230,7 @@ export default function TasksPage() {
               value={editReason}
               onChange={(e) => setEditReason(e.target.value)}
               placeholder="e.g. Updated deadline after bureau meeting"
-              className="w-full mt-1.5 px-3.5 py-2.5 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-600"
+              className="w-full mt-1.5 px-3.5 py-2.5 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-[#0b6b4d]"
             />
           </div>
         </form>
@@ -668,13 +1280,14 @@ export default function TasksPage() {
                 required
                 value={deleteReason}
                 onChange={(e) => setDeleteReason(e.target.value)}
-                placeholder="e.g. Merged into another task"
+                placeholder="e.g. Merged into another deliverable"
                 className="w-full mt-1.5 px-3.5 py-2.5 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-rose-500"
               />
             </div>
           </div>
         )}
       </Modal>
+
       {/* Task Discussion Modal */}
       <DiscussionModal
         isOpen={Boolean(discussingTask)}
@@ -687,113 +1300,190 @@ export default function TasksPage() {
   );
 }
 
+function StatusBadge({ status }: { status: TaskStatus }) {
+  switch (status) {
+    case 'done':
+      return (
+        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200/70">
+          <CheckCircle2 className="w-3 h-3" />
+          Verified
+        </span>
+      );
+    case 'waiting_verification':
+      return (
+        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200/80">
+          <Clock className="w-3 h-3" />
+          In Review
+        </span>
+      );
+    case 'in_progress':
+      return (
+        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200/70">
+          <Sparkles className="w-3 h-3" />
+          In Progress
+        </span>
+      );
+    default:
+      return (
+        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-100 text-slate-600">
+          To Do
+        </span>
+      );
+  }
+}
+
 function TaskListItem({
   task,
-  isBureauOrAdmin,
+  isBureauTask,
+  creatorName,
+  bureauPositionByUserId,
+  canStart,
+  canSubmit,
+  canVerify,
   canEdit,
   canDelete,
-  onEdit,
-  onDelete,
+  isBusy,
+  onStart,
   onSubmit,
   onApprove,
   onReject,
+  onEdit,
+  onDelete,
   onDiscuss,
 }: {
   task: Task;
-  isBureauOrAdmin: boolean;
-  currentUserId?: string;
+  isBureauTask: boolean;
+  creatorName?: string;
+  bureauPositionByUserId: Map<string, string[]>;
+  canStart: boolean;
+  canSubmit: boolean;
+  canVerify: boolean;
   canEdit?: boolean;
   canDelete?: boolean;
-  onEdit?: () => void;
-  onDelete?: () => void;
+  isBusy?: boolean;
+  onStart: () => void;
   onSubmit: () => void;
   onApprove: () => void;
   onReject: () => void;
+  onEdit?: () => void;
+  onDelete?: () => void;
   onDiscuss?: () => void;
 }) {
   const isDone = task.status === 'done';
   const isWaiting = task.status === 'waiting_verification';
+  const isOverdue = Boolean(task.due_at && !isDone && new Date(task.due_at).getTime() < Date.now());
+
+  const accentBar = isDone
+    ? 'bg-emerald-500'
+    : task.priority === 'urgent'
+    ? 'bg-rose-500'
+    : task.priority === 'high'
+    ? 'bg-amber-500'
+    : 'bg-slate-300';
 
   return (
-    <div className="surface-interactive p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-      <div className="flex items-start gap-3 min-w-0">
-        <button
-          onClick={() => {
-            if (!isDone && !isWaiting) onSubmit();
-          }}
-          disabled={isWaiting || isDone}
-          className={`mt-0.5 w-5 h-5 rounded-md border flex items-center justify-center transition-all shrink-0 ${
-            isDone
-              ? 'bg-[#0b6b4d] border-[#0b6b4d] text-white animate-check-pop'
-              : isWaiting
-              ? 'bg-amber-50 border-amber-300 text-amber-700'
-              : 'border-slate-300 hover:border-[#0b6b4d] bg-white text-transparent hover:text-emerald-600/50'
-          }`}
-        >
-          {isDone ? (
-            <CheckCircle className="w-3.5 h-3.5 text-white" />
-          ) : isWaiting ? (
-            <Clock className="w-3 h-3 text-amber-600" />
-          ) : (
-            <span className="text-[10px] font-bold">✓</span>
-          )}
-        </button>
+    <div className="relative overflow-hidden bg-white rounded-2xl border border-slate-200/85 hover:border-slate-300 shadow-2xs transition-all p-4 pl-5 flex flex-col lg:flex-row lg:items-center justify-between gap-3.5">
+      <div className={`absolute left-0 top-0 bottom-0 w-1 ${accentBar}`} />
 
-        <div className="flex flex-col min-w-0 flex-1">
+      <div className="flex flex-col min-w-0 flex-1 gap-1.5">
+        {/* Top badges row */}
+        <div className="flex items-center gap-1.5 flex-wrap">
+          <StatusBadge status={task.status} />
           <span
-            className={`text-xs sm:text-sm font-semibold leading-snug ${
-              isDone ? 'line-through text-slate-400' : 'text-slate-900'
+            className={`px-2 py-0.5 rounded-md text-[10px] font-bold capitalize inline-flex items-center gap-1 ${
+              task.priority === 'urgent'
+                ? 'bg-rose-50 text-rose-700 border border-rose-200/70'
+                : task.priority === 'high'
+                ? 'bg-amber-50 text-amber-800 border border-amber-200/70'
+                : 'bg-slate-100 text-slate-600'
             }`}
           >
-            {task.title}
+            {task.priority === 'urgent' && <Flame className="w-2.5 h-2.5" />}
+            {task.priority}
           </span>
-
-          {task.description && (
-            <p className="text-xs text-slate-500 mt-0.5 line-clamp-2 sm:line-clamp-1">{task.description}</p>
+          {isBureauTask && (
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200/70">
+              <ShieldCheck className="w-2.5 h-2.5" />
+              Bureau Task
+            </span>
           )}
+          {task.xp_awarded && (
+            <span className="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200/60 text-[10px] font-bold">
+              +{task.priority === 'urgent' || task.priority === 'high' ? 20 : 10} XP
+            </span>
+          )}
+        </div>
 
-          {task.rejection_reason && (
-            <div className="mt-2 p-2 rounded-lg bg-rose-50 border border-rose-200/70 text-rose-800 text-[11px]">
-              <span className="font-semibold">Changes requested:</span> {task.rejection_reason}
+        {/* Title & Description */}
+        <h3 className={`text-sm font-bold leading-snug ${isDone ? 'line-through text-slate-400' : 'text-slate-900'}`}>
+          {task.title}
+        </h3>
+        {task.description && (
+          <p className="text-xs text-slate-500 line-clamp-2 leading-relaxed">{task.description}</p>
+        )}
+
+        {/* Rejection Note */}
+        {task.rejection_reason && (
+          <div className="mt-1 p-2.5 rounded-xl bg-rose-50 border border-rose-200/80 text-rose-800 text-[11px] flex items-start gap-2">
+            <AlertTriangle className="w-3.5 h-3.5 text-rose-600 shrink-0 mt-0.5" />
+            <div>
+              <span className="font-bold">Changes requested:</span> {task.rejection_reason}
+            </div>
+          </div>
+        )}
+
+        {/* Meta row: Assignees, Creator, Due date */}
+        <div className="flex items-center gap-3 mt-1 flex-wrap text-[11px] text-slate-500">
+          {task.assignees && task.assignees.length > 0 && (
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <span className="text-slate-400 font-medium">Assigned to:</span>
+              {task.assignees.slice(0, 3).map((a) => {
+                const pos = bureauPositionByUserId.get(a.id)?.[0];
+                return (
+                  <span
+                    key={a.id}
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 font-semibold text-[10.5px]"
+                  >
+                    <span>{a.full_name}</span>
+                    {pos && <span className="text-[#0b6b4d] font-bold">({pos})</span>}
+                  </span>
+                );
+              })}
+              {task.assignees.length > 3 && (
+                <span className="text-[10.5px] font-semibold text-slate-500">
+                  +{task.assignees.length - 3} more
+                </span>
+              )}
             </div>
           )}
 
-          <div className="flex items-center gap-2 mt-2 flex-wrap">
+          {creatorName && (
+            <span className="text-[11px] text-slate-400">
+              By <strong className="text-slate-600 font-semibold">{creatorName}</strong>
+            </span>
+          )}
+
+          {task.due_at && (
             <span
-              className={`px-2 py-0.5 rounded-md text-[10px] font-semibold capitalize ${
-                task.priority === 'urgent'
-                  ? 'bg-rose-50 text-rose-700 border border-rose-200/60'
-                  : task.priority === 'high'
-                  ? 'bg-amber-50 text-amber-800 border border-amber-200/60'
-                  : 'bg-slate-100 text-slate-600'
+              className={`tabular-nums inline-flex items-center gap-1 font-medium ${
+                isOverdue ? 'text-rose-600 font-bold' : 'text-slate-500'
               }`}
             >
-              {task.priority}
+              <Calendar className="w-3 h-3" />
+              {isOverdue ? 'Overdue · ' : ''}
+              {new Date(task.due_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
             </span>
-
-            {task.due_at && (
-              <span className="tabular-nums text-[11px] text-slate-500 inline-flex items-center gap-1">
-                <Clock className="w-3 h-3 text-slate-400" />
-                {new Date(task.due_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
-              </span>
-            )}
-
-            {task.xp_awarded && (
-              <span className="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-800 text-[10px] font-semibold">
-                +XP credited
-              </span>
-            )}
-          </div>
+          )}
         </div>
       </div>
 
-      {/* Responsive Action Bar */}
-      <div className="shrink-0 flex items-center justify-end gap-1.5 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100">
+      {/* Action Bar */}
+      <div className="shrink-0 flex items-center justify-end gap-1.5 pt-2.5 lg:pt-0 border-t lg:border-t-0 border-slate-100 flex-wrap">
         {onDiscuss && (
           <button
             type="button"
             onClick={onDiscuss}
-            className="px-2.5 py-1.5 rounded-lg border border-slate-200 hover:border-emerald-300 hover:bg-emerald-50/60 bg-white text-slate-600 hover:text-[#0b6b4d] text-xs font-medium flex items-center gap-1 transition-colors"
+            className="px-2.5 py-1.5 rounded-xl border border-slate-200 hover:border-emerald-300 hover:bg-emerald-50/60 bg-white text-slate-600 hover:text-[#0b6b4d] text-xs font-medium flex items-center gap-1 transition-colors"
             title="Task discussion"
           >
             <MessageSquare className="w-3.5 h-3.5" />
@@ -803,7 +1493,7 @@ function TaskListItem({
         {canEdit && onEdit && (
           <button
             onClick={onEdit}
-            className="p-1.5 rounded-lg border border-slate-200 hover:border-slate-300 bg-white text-slate-500 hover:text-slate-900 transition-colors"
+            className="p-1.5 rounded-xl border border-slate-200 hover:border-slate-300 bg-white text-slate-500 hover:text-slate-900 transition-colors"
             title="Edit task"
           >
             <Pencil className="w-3.5 h-3.5" />
@@ -812,46 +1502,65 @@ function TaskListItem({
         {canDelete && onDelete && (
           <button
             onClick={onDelete}
-            className="p-1.5 rounded-lg border border-slate-200 hover:border-rose-200 hover:bg-rose-50 bg-white text-slate-500 hover:text-rose-600 transition-colors"
+            className="p-1.5 rounded-xl border border-slate-200 hover:border-rose-200 hover:bg-rose-50 bg-white text-slate-500 hover:text-rose-600 transition-colors"
             title="Delete task"
           >
             <Trash2 className="w-3.5 h-3.5" />
           </button>
         )}
+
+        {/* Primary Workflow CTA */}
         {isWaiting ? (
-          isBureauOrAdmin ? (
+          canVerify ? (
             <div className="flex items-center gap-1.5">
               <button
+                disabled={isBusy}
                 onClick={onReject}
-                className="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-medium"
+                className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition-colors disabled:opacity-50"
               >
                 Revise
               </button>
               <button
+                disabled={isBusy}
                 onClick={onApprove}
-                className="px-3 py-1.5 rounded-lg bg-[#0b6b4d] hover:bg-[#08543c] text-white text-xs font-semibold flex items-center gap-1"
+                className="px-3.5 py-1.5 rounded-xl bg-[#0b6b4d] hover:bg-[#08543c] text-white text-xs font-semibold flex items-center gap-1.5 shadow-2xs transition-colors disabled:opacity-50"
               >
                 <CheckCircle2 className="w-3.5 h-3.5" />
                 <span>Approve</span>
               </button>
             </div>
           ) : (
-            <span className="px-2.5 py-1 rounded-lg bg-amber-50 text-amber-800 border border-amber-200/70 text-[11px] font-medium">
-              In review
+            <span className="px-3 py-1.5 rounded-xl bg-amber-50 text-amber-800 border border-amber-200/80 text-[11px] font-semibold">
+              {isBureauTask ? 'Awaiting President Review' : 'Awaiting Bureau Review'}
             </span>
           )
         ) : isDone ? (
-          <span className="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600 text-[11px] font-medium">
-            Done
+          <span className="px-3 py-1.5 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200/70 text-[11px] font-semibold inline-flex items-center gap-1">
+            <CheckCircle className="w-3.5 h-3.5" />
+            Approved
           </span>
-        ) : (
-          <button
-            onClick={onSubmit}
-            className="px-3 py-1.5 rounded-lg bg-[#0b6b4d] hover:bg-[#08543c] text-white text-xs font-semibold transition-colors"
-          >
-            Mark done
-          </button>
-        )}
+        ) : canSubmit ? (
+          <div className="flex items-center gap-1.5">
+            {canStart && (
+              <button
+                disabled={isBusy}
+                onClick={onStart}
+                className="px-3 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200/80 text-xs font-semibold flex items-center gap-1 transition-colors disabled:opacity-50"
+              >
+                <Play className="w-3 h-3" />
+                <span>Start</span>
+              </button>
+            )}
+            <button
+              disabled={isBusy}
+              onClick={onSubmit}
+              className="px-3.5 py-1.5 rounded-xl bg-[#0b6b4d] hover:bg-[#08543c] text-white text-xs font-semibold flex items-center gap-1.5 shadow-2xs transition-colors disabled:opacity-50"
+            >
+              <Send className="w-3 h-3" />
+              <span>Submit for Review</span>
+            </button>
+          </div>
+        ) : null}
       </div>
     </div>
   );
@@ -859,25 +1568,35 @@ function TaskListItem({
 
 function TaskBoardCard({
   task,
-  isBureauOrAdmin,
+  isBureauTask,
+  canStart,
+  canSubmit,
+  canVerify,
   canEdit,
   canDelete,
-  onEdit,
-  onDelete,
+  isBusy,
+  onStart,
   onSubmit,
   onApprove,
   onReject,
+  onEdit,
+  onDelete,
   onDiscuss,
 }: {
   task: Task;
-  isBureauOrAdmin: boolean;
+  isBureauTask: boolean;
+  canStart: boolean;
+  canSubmit: boolean;
+  canVerify: boolean;
   canEdit?: boolean;
   canDelete?: boolean;
+  isBusy?: boolean;
+  onStart: () => void;
+  onSubmit: () => void;
+  onApprove: () => void;
+  onReject: () => void;
   onEdit?: () => void;
   onDelete?: () => void;
-  onSubmit?: () => void;
-  onApprove?: () => void;
-  onReject?: () => void;
   onDiscuss?: () => void;
 }) {
   const isDone = task.status === 'done';
@@ -887,17 +1606,24 @@ function TaskBoardCard({
     <div className="p-3.5 bg-white rounded-xl border border-slate-200/90 shadow-2xs flex flex-col justify-between gap-2.5 card-hover">
       <div>
         <div className="flex items-center justify-between gap-1">
-          <span
-            className={`px-2 py-0.5 rounded-md text-[10px] font-semibold capitalize ${
-              task.priority === 'urgent'
-                ? 'bg-rose-50 text-rose-700'
-                : task.priority === 'high'
-                ? 'bg-amber-50 text-amber-800'
-                : 'bg-slate-100 text-slate-600'
-            }`}
-          >
-            {task.priority}
-          </span>
+          <div className="flex items-center gap-1 flex-wrap">
+            <span
+              className={`px-2 py-0.5 rounded-md text-[10px] font-bold capitalize ${
+                task.priority === 'urgent'
+                  ? 'bg-rose-50 text-rose-700'
+                  : task.priority === 'high'
+                  ? 'bg-amber-50 text-amber-800'
+                  : 'bg-slate-100 text-slate-600'
+              }`}
+            >
+              {task.priority}
+            </span>
+            {isBureauTask && (
+              <span className="px-1.5 py-0.5 rounded-md text-[9.5px] font-bold bg-indigo-50 text-indigo-700">
+                Bureau
+              </span>
+            )}
+          </div>
           <div className="flex items-center gap-1">
             {onDiscuss && (
               <button type="button" onClick={onDiscuss} className="p-1 text-slate-400 hover:text-[#0b6b4d]" title="Discussion">
@@ -917,36 +1643,58 @@ function TaskBoardCard({
           </div>
         </div>
 
-        <h4 className={`font-semibold text-xs text-slate-900 mt-2 leading-snug ${isDone ? 'line-through text-slate-400' : ''}`}>
+        <h4 className={`font-bold text-xs text-slate-900 mt-2 leading-snug ${isDone ? 'line-through text-slate-400' : ''}`}>
           {task.title}
         </h4>
         {task.description && (
           <p className="text-[11px] text-slate-500 mt-1 line-clamp-2 leading-relaxed">{task.description}</p>
         )}
+
+        {task.assignees && task.assignees.length > 0 && (
+          <div className="mt-2 flex items-center gap-1 flex-wrap">
+            {task.assignees.slice(0, 2).map((a) => (
+              <span key={a.id} className="px-1.5 py-0.5 rounded bg-slate-100 text-[10px] font-semibold text-slate-600">
+                {a.full_name}
+              </span>
+            ))}
+            {task.assignees.length > 2 && (
+              <span className="text-[10px] text-slate-400">+{task.assignees.length - 2}</span>
+            )}
+          </div>
+        )}
       </div>
 
-      <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-[11px]">
+      <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-[11px] gap-2">
         <span className="text-slate-400 tabular-nums">
           {task.due_at
             ? new Date(task.due_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
             : task.status.replace('_', ' ')}
         </span>
 
-        {isWaiting && isBureauOrAdmin && onApprove ? (
-          <div className="flex gap-2">
-            {onReject && (
-              <button onClick={onReject} className="font-medium text-slate-500 hover:text-slate-800">
+        {isWaiting ? (
+          canVerify ? (
+            <div className="flex gap-2">
+              <button disabled={isBusy} onClick={onReject} className="font-semibold text-slate-500 hover:text-slate-800">
                 Revise
               </button>
+              <button disabled={isBusy} onClick={onApprove} className="font-bold text-[#0b6b4d] hover:underline">
+                Approve
+              </button>
+            </div>
+          ) : (
+            <span className="text-[10px] font-semibold text-amber-700">In review</span>
+          )
+        ) : !isDone && canSubmit ? (
+          <div className="flex items-center gap-2">
+            {canStart && (
+              <button disabled={isBusy} onClick={onStart} className="font-semibold text-blue-600 hover:underline">
+                Start
+              </button>
             )}
-            <button onClick={onApprove} className="font-semibold text-[#0b6b4d] hover:underline">
-              Approve
+            <button disabled={isBusy} onClick={onSubmit} className="font-bold text-[#0b6b4d] hover:underline">
+              Submit
             </button>
           </div>
-        ) : !isDone && !isWaiting && onSubmit ? (
-          <button onClick={onSubmit} className="font-semibold text-[#0b6b4d] hover:underline">
-            Mark done
-          </button>
         ) : null}
       </div>
     </div>

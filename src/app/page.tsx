@@ -19,7 +19,10 @@ import {
   CheckCircle2,
   MapPin,
   X,
+  Bell,
+  Check,
 } from 'lucide-react';
+import { canUserVerifyTask, canUserViewTask, isAssignedToUser } from '@/lib/permissions/task-workflow';
 import MemberQRCard from '@/components/attendance/MemberQRCard';
 import Modal from '@/components/ui/Modal';
 import {
@@ -46,9 +49,15 @@ export default function DashboardPage() {
     activeBureauPosition,
     setActiveBureauPosition,
     userBureauPositions,
+    bureauMembers,
+    members,
+    isAdmin,
     tasks,
     events,
     announcements,
+    notifications,
+    markNotificationRead,
+    markAllNotificationsRead,
     memberXpList,
     userAchievements,
     submitTaskForVerification,
@@ -122,21 +131,44 @@ export default function DashboardPage() {
     ? Math.min(100, Math.round(((myXpData.total_xp - myRankLevel.minXp) / (nextLevel.minXp - myRankLevel.minXp)) * 100))
     : 100;
 
-  // Filter tasks for member vs bureau
-  const isAssignee = (tk: Task) =>
-    tk.assignees?.some((a) => a.id === user?.id || a.id === currentUserId) ||
-    tk.creator_id === user?.id ||
-    tk.creator_id === currentUserId;
+  // Bureau user IDs for strict task visibility & verification rules
+  const bureauUserIds = React.useMemo(() => {
+    const set = new Set<string>();
+    for (const bm of bureauMembers || []) {
+      if (bm.user_id) set.add(bm.user_id);
+    }
+    for (const m of members || []) {
+      if (
+        (bureauMembers || []).some(
+          (bm) => bm.user_id === m.id || (bm.email && m.email && bm.email.toLowerCase() === m.email.toLowerCase())
+        )
+      ) {
+        set.add(m.id);
+      }
+    }
+    return set;
+  }, [bureauMembers, members]);
 
+  // Filter tasks strictly by what this user is authorized to see
   const memberTasks = tasks.filter((tk) => {
-    const matchesUser = activeRole === 'admin' ? true : isAssignee(tk);
+    const canSee = canUserViewTask(tk, user?.id, activeRole, isAdmin, userBureauPositions || [], bureauUserIds);
+    if (!canSee) return false;
+    const matchesUser = activeRole === 'admin' ? true : isAssignedToUser(tk, user?.id) || tk.creator_id === user?.id;
     if (!matchesUser) return false;
     if (taskFilter === 'all') return true;
     return tk.status === taskFilter;
   });
 
-  // Pending verifications across club or for creator
-  const pendingVerifications = tasks.filter((tk) => tk.status === 'waiting_verification');
+  // Only tasks this user is strictly authorized to verify (never self; Bureau tasks require President/Creator)
+  const pendingVerifications = tasks.filter((tk) =>
+    canUserVerifyTask(tk, user?.id, activeRole, isAdmin, userBureauPositions || [], bureauUserIds)
+  );
+
+  // Unread in-app notifications surfaced directly in the Bureau workspace
+  const unreadNotifications = React.useMemo(
+    () => (notifications || []).filter((n) => !n.is_read && !n.read_at),
+    [notifications]
+  );
 
   const nextEvent = events[0];
   const pinnedAnnouncement = announcements.find((a) => a.is_pinned) || announcements[0];
@@ -319,6 +351,72 @@ export default function DashboardPage() {
             </Link>
           </div>
         </section>
+
+        {/* =========================================================================
+            2.5 BUREAU IN-APP NOTIFICATIONS (No Email Spam — Surfaced Directly in Bureau)
+        ========================================================================= */}
+        {(activeRole === 'bureau' || activeRole === 'admin') && unreadNotifications.length > 0 && (
+          <section className="rounded-2xl p-4 bg-emerald-50/50 border border-emerald-200/80 flex flex-col gap-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="w-7 h-7 rounded-xl bg-emerald-100 text-[#0b6b4d] flex items-center justify-center shrink-0">
+                  <Bell className="w-3.5 h-3.5" />
+                </span>
+                <div>
+                  <h2 className="font-bold text-xs text-slate-900">
+                    Bureau Notifications ({unreadNotifications.length} unread)
+                  </h2>
+                  <p className="text-[11px] text-slate-500">
+                    Live activity alerts — emails are reserved for urgent items only
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  onClick={() => markAllNotificationsRead()}
+                  className="text-[11px] font-semibold text-slate-600 hover:text-slate-900 px-2 py-1 rounded-lg hover:bg-white/80 transition-colors"
+                >
+                  Mark all read
+                </button>
+                <Link href="/notifications" className="text-[11px] font-semibold text-[#0b6b4d] hover:underline">
+                  All
+                </Link>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              {unreadNotifications.slice(0, 4).map((n) => (
+                <div
+                  key={n.id}
+                  className="bg-white p-3 rounded-xl border border-emerald-200/60 flex items-start justify-between gap-2.5 shadow-2xs"
+                >
+                  <div className="min-w-0 flex-1">
+                    <p className="font-semibold text-xs text-slate-900 truncate">{n.title}</p>
+                    <p className="text-[11px] text-slate-500 line-clamp-2 mt-0.5">{n.body}</p>
+                  </div>
+                  <div className="flex items-center gap-1 shrink-0">
+                    {n.target_type === 'task' && (
+                      <Link
+                        href="/tasks"
+                        onClick={() => markNotificationRead(n.id)}
+                        className="px-2 py-1 rounded-lg bg-emerald-50 text-[#0b6b4d] hover:bg-emerald-100 text-[10px] font-semibold"
+                      >
+                        Open
+                      </Link>
+                    )}
+                    <button
+                      onClick={() => markNotificationRead(n.id)}
+                      className="p-1 rounded-lg text-slate-400 hover:text-emerald-700 hover:bg-emerald-50 transition-colors"
+                      title="Mark as read"
+                    >
+                      <Check className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
 
         {/* =========================================================================
             3. PENDING TASK REVIEWS (Bureau & Admins Only)

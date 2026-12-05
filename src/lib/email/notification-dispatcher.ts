@@ -24,6 +24,7 @@ export interface TaskAssignmentParams {
   dueAt?: string | null;
   assigneeUserIds: string[];
   assignedByName?: string;
+  isUrgent?: boolean;
   appUrl?: string;
 }
 
@@ -36,22 +37,48 @@ export async function dispatchTaskAssignmentNotification(params: TaskAssignmentP
     dueAt,
     assigneeUserIds,
     assignedByName = 'Bureau Exécutif',
+    isUrgent,
     appUrl = DEFAULT_APP_URL,
   } = params;
 
-  if (!assigneeUserIds || assigneeUserIds.length === 0) return { dispatched: 0 };
+  if (!assigneeUserIds || assigneeUserIds.length === 0) return { dispatched: 0, inAppCreated: 0 };
 
   const supabase = getSupabaseAdmin();
   const validUserIds = assigneeUserIds.filter(isUuid);
-  if (validUserIds.length === 0) return { dispatched: 0 };
+  if (validUserIds.length === 0) return { dispatched: 0, inAppCreated: 0 };
 
-  // Fetch recipients
+  const shouldSendEmail = isUrgent === true || priority === 'urgent';
+
+  // Always create in-app notifications for all assignees
+  const notifRows = validUserIds.map((uid) => ({
+    recipient_id: uid,
+    type: shouldSendEmail ? 'task_urgent' : 'task_assigned',
+    title: shouldSendEmail ? `Urgent Task: ${taskTitle}` : `New Task: ${taskTitle}`,
+    body: `${assignedByName} assigned you "${taskTitle}" (${priority} priority).`,
+    target_type: 'task',
+    target_id: isUuid(taskId) ? taskId : null,
+  }));
+
+  let inAppCreated = 0;
+  try {
+    const { error: notifErr } = await supabase.from('notifications').insert(notifRows);
+    if (!notifErr) inAppCreated = notifRows.length;
+  } catch (e) {
+    console.warn('[Task Notification] Failed to insert in-app notifications:', e);
+  }
+
+  // Only send transactional emails when the task is URGENT (avoid email spam)
+  if (!shouldSendEmail) {
+    return { dispatched: 0, inAppCreated, emailSkippedReason: 'non_urgent_in_app_only' };
+  }
+
+  // Fetch recipients for urgent email alert
   const { data: profiles } = await supabase
     .from('profiles')
     .select('id, full_name, email')
     .in('id', validUserIds);
 
-  if (!profiles || profiles.length === 0) return { dispatched: 0 };
+  if (!profiles || profiles.length === 0) return { dispatched: 0, inAppCreated };
 
   // Fetch preferences
   const { data: prefsList } = await supabase
@@ -64,9 +91,7 @@ export async function dispatchTaskAssignmentNotification(params: TaskAssignmentP
   let dispatched = 0;
   for (const profile of profiles) {
     if (!profile.email) continue;
-    // Check preference: skip if explicitly false
     if (prefsMap.get(profile.id) === false) {
-      console.log(`[Task Email] Recipient ${profile.email} opted out of task emails.`);
       continue;
     }
 
@@ -86,19 +111,19 @@ export async function dispatchTaskAssignmentNotification(params: TaskAssignmentP
     await sendTransactionalEmail({
       to: profile.email,
       recipientUserId: profile.id,
-      subject: emailData.subject,
+      subject: `[URGENT] ${emailData.subject}`,
       html: emailData.html,
       text: emailData.text,
-      emailType: 'task_assignment',
+      emailType: 'task_assignment_urgent',
     });
     dispatched++;
   }
 
-  return { dispatched };
+  return { dispatched, inAppCreated };
 }
 
 // -------------------------------------------------------------
-// 2. Task Verification / Rejection Notification
+// 2. Task Verification / Rejection Notification (In-App by default; email only if urgent)
 // -------------------------------------------------------------
 export interface TaskVerificationParams {
   taskId: string;
@@ -108,6 +133,7 @@ export interface TaskVerificationParams {
   points?: number;
   reviewerName?: string;
   feedback?: string;
+  isUrgent?: boolean;
   appUrl?: string;
 }
 
@@ -120,14 +146,19 @@ export async function dispatchTaskVerificationNotification(params: TaskVerificat
     points = 10,
     reviewerName = 'Bureau Exécutif',
     feedback,
+    isUrgent = false,
     appUrl = DEFAULT_APP_URL,
   } = params;
 
   if (!isUuid(assigneeId)) return { dispatched: 0 };
 
+  // Non-urgent task verifications are handled via in-app notifications (created by verify_task RPC)
+  if (!isUrgent) {
+    return { dispatched: 0, emailSkippedReason: 'non_urgent_in_app_only' };
+  }
+
   const supabase = getSupabaseAdmin();
 
-  // Check preference
   const { data: prefs } = await supabase
     .from('email_preferences')
     .select('task_emails_enabled')
@@ -135,11 +166,9 @@ export async function dispatchTaskVerificationNotification(params: TaskVerificat
     .maybeSingle();
 
   if (prefs && prefs.task_emails_enabled === false) {
-    console.log(`[Task Email] User ${assigneeId} opted out of task emails.`);
     return { dispatched: 0, skipped: true };
   }
 
-  // Fetch profile
   const { data: profile } = await supabase
     .from('profiles')
     .select('id, full_name, email')
@@ -153,7 +182,7 @@ export async function dispatchTaskVerificationNotification(params: TaskVerificat
     taskTitle,
     taskId,
     status: approved ? 'done' : 'todo',
-    priority: 'medium',
+    priority: 'urgent',
     assignedByName: reviewerName,
     notes: feedback,
     eventType: approved ? 'verified' : 'rejected',
@@ -174,7 +203,7 @@ export async function dispatchTaskVerificationNotification(params: TaskVerificat
 }
 
 // -------------------------------------------------------------
-// 3. Official Announcement Broadcast Notification
+// 3. Official Announcement Broadcast Notification (In-App always; email ONLY if urgent/pinned)
 // -------------------------------------------------------------
 export interface AnnouncementBroadcastParams {
   announcementId: string;
@@ -183,6 +212,7 @@ export interface AnnouncementBroadcastParams {
   authorName?: string;
   publishedAt?: string;
   isPinned?: boolean;
+  isUrgent?: boolean;
   audienceType?: 'club' | 'department';
   departmentName?: string;
   appUrl?: string;
@@ -196,6 +226,7 @@ export async function dispatchAnnouncementBroadcastNotification(params: Announce
     authorName = 'Bureau Exécutif',
     publishedAt = new Date().toISOString(),
     isPinned = false,
+    isUrgent = false,
     audienceType = 'club',
     departmentName,
     appUrl = DEFAULT_APP_URL,
@@ -203,16 +234,34 @@ export async function dispatchAnnouncementBroadcastNotification(params: Announce
 
   const supabase = getSupabaseAdmin();
 
-  // Fetch all active members
   const { data: profiles } = await supabase
     .from('profiles')
     .select('id, full_name, email, account_status')
     .neq('account_status', 'suspended')
     .neq('account_status', 'removed');
 
-  if (!profiles || profiles.length === 0) return { dispatched: 0 };
+  if (!profiles || profiles.length === 0) return { dispatched: 0, inAppCreated: 0 };
 
-  // Fetch preferences for announcements
+  // Always create in-app notifications
+  let inAppCreated = 0;
+  try {
+    const notifRows = profiles.map((p) => ({
+      recipient_id: p.id,
+      type: 'announcement',
+      title: isPinned || isUrgent ? `Urgent Announcement: ${title}` : `Announcement: ${title}`,
+      body: body.slice(0, 180),
+      target_type: 'announcement',
+      target_id: isUuid(announcementId) ? announcementId : null,
+    }));
+    const { error: nErr } = await supabase.from('notifications').insert(notifRows);
+    if (!nErr) inAppCreated = notifRows.length;
+  } catch {}
+
+  // Only send broadcast email if marked urgent or pinned
+  if (!isUrgent && !isPinned) {
+    return { dispatched: 0, inAppCreated, emailSkippedReason: 'non_urgent_in_app_only' };
+  }
+
   const { data: prefsList } = await supabase
     .from('email_preferences')
     .select('user_id, announcement_emails_enabled');
@@ -222,7 +271,7 @@ export async function dispatchAnnouncementBroadcastNotification(params: Announce
   let dispatched = 0;
   for (const profile of profiles) {
     if (!profile.email) continue;
-    if (prefsMap.get(profile.id) === false) continue; // Opted out
+    if (prefsMap.get(profile.id) === false) continue;
 
     const emailData = generateAnnouncementEmailHtml({
       recipientName: profile.full_name || 'Membre ZEC',
@@ -248,11 +297,11 @@ export async function dispatchAnnouncementBroadcastNotification(params: Announce
     dispatched++;
   }
 
-  return { dispatched };
+  return { dispatched, inAppCreated };
 }
 
 // -------------------------------------------------------------
-// 4. Club Event Notification
+// 4. Club Event Notification (In-App always; email ONLY if urgent)
 // -------------------------------------------------------------
 export interface ClubEventParams {
   eventId: string;
@@ -263,7 +312,8 @@ export interface ClubEventParams {
   description?: string;
   organizerName?: string;
   eventType?: 'published' | 'registered' | 'reminder';
-  targetUserIds?: string[]; // If omitted, broadcasts to all members with event_emails_enabled
+  isUrgent?: boolean;
+  targetUserIds?: string[];
   appUrl?: string;
 }
 
@@ -277,6 +327,7 @@ export async function dispatchClubEventNotification(params: ClubEventParams) {
     description,
     organizerName = 'Bureau Exécutif',
     eventType = 'published',
+    isUrgent = false,
     targetUserIds,
     appUrl = DEFAULT_APP_URL,
   } = params;
@@ -291,7 +342,25 @@ export async function dispatchClubEventNotification(params: ClubEventParams) {
   }
 
   const { data: profiles } = await query;
-  if (!profiles || profiles.length === 0) return { dispatched: 0 };
+  if (!profiles || profiles.length === 0) return { dispatched: 0, inAppCreated: 0 };
+
+  let inAppCreated = 0;
+  try {
+    const notifRows = profiles.map((p) => ({
+      recipient_id: p.id,
+      type: 'event',
+      title: eventType === 'registered' ? `Registered: ${eventTitle}` : `Event: ${eventTitle}`,
+      body: location ? `${eventTitle} at ${location}` : eventTitle,
+      target_type: 'event',
+      target_id: isUuid(eventId) ? eventId : null,
+    }));
+    const { error: nErr } = await supabase.from('notifications').insert(notifRows);
+    if (!nErr) inAppCreated = notifRows.length;
+  } catch {}
+
+  if (!isUrgent) {
+    return { dispatched: 0, inAppCreated, emailSkippedReason: 'non_urgent_in_app_only' };
+  }
 
   const { data: prefsList } = await supabase
     .from('email_preferences')
@@ -302,7 +371,7 @@ export async function dispatchClubEventNotification(params: ClubEventParams) {
   let dispatched = 0;
   for (const profile of profiles) {
     if (!profile.email) continue;
-    if (prefsMap.get(profile.id) === false) continue; // Opted out
+    if (prefsMap.get(profile.id) === false) continue;
 
     const emailData = generateEventEmailHtml({
       recipientName: profile.full_name || 'Membre ZEC',
@@ -328,11 +397,11 @@ export async function dispatchClubEventNotification(params: ClubEventParams) {
     dispatched++;
   }
 
-  return { dispatched };
+  return { dispatched, inAppCreated };
 }
 
 // -------------------------------------------------------------
-// 5. Meeting Invitation / Scheduled Notification
+// 5. Meeting Invitation / Scheduled Notification (In-App always; email ONLY if urgent)
 // -------------------------------------------------------------
 export interface MeetingInviteParams {
   meetingId: string;
@@ -345,6 +414,7 @@ export interface MeetingInviteParams {
   organizerName?: string;
   agenda?: string;
   attendeeUserIds?: string[];
+  isUrgent?: boolean;
   appUrl?: string;
 }
 
@@ -359,6 +429,7 @@ export async function dispatchMeetingInviteNotification(params: MeetingInvitePar
     organizerName = 'Bureau Exécutif',
     agenda,
     attendeeUserIds,
+    isUrgent = false,
     appUrl = DEFAULT_APP_URL,
   } = params;
 
@@ -372,7 +443,25 @@ export async function dispatchMeetingInviteNotification(params: MeetingInvitePar
   }
 
   const { data: profiles } = await query;
-  if (!profiles || profiles.length === 0) return { dispatched: 0 };
+  if (!profiles || profiles.length === 0) return { dispatched: 0, inAppCreated: 0 };
+
+  let inAppCreated = 0;
+  try {
+    const notifRows = profiles.map((p) => ({
+      recipient_id: p.id,
+      type: 'meeting',
+      title: `Meeting Scheduled: ${meetingTitle}`,
+      body: `${organizerName} scheduled "${meetingTitle}".`,
+      target_type: 'meeting',
+      target_id: isUuid(meetingId) ? meetingId : null,
+    }));
+    const { error: nErr } = await supabase.from('notifications').insert(notifRows);
+    if (!nErr) inAppCreated = notifRows.length;
+  } catch {}
+
+  if (!isUrgent) {
+    return { dispatched: 0, inAppCreated, emailSkippedReason: 'non_urgent_in_app_only' };
+  }
 
   const { data: prefsList } = await supabase
     .from('email_preferences')
@@ -411,5 +500,5 @@ export async function dispatchMeetingInviteNotification(params: MeetingInvitePar
     dispatched++;
   }
 
-  return { dispatched };
+  return { dispatched, inAppCreated };
 }

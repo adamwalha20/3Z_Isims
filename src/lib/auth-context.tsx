@@ -121,6 +121,7 @@ interface AuthContextType {
 
   // Core interactive mutations
   toggleTaskDone: (taskId: string) => void;
+  startTask: (taskId: string) => Promise<{ success: boolean; status?: string; error?: string }>;
   submitTaskForVerification: (taskId: string) => Promise<{ success: boolean; status?: string; error?: string }>;
   verifyTask: (taskId: string, approved: boolean, reason?: string) => Promise<{ success: boolean; status?: string; points?: number; error?: string }>;
   adminAdjustXp: (userId: string, points: number, reason: string) => Promise<{ success: boolean; error?: string }>;
@@ -546,6 +547,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           return {
             position_key: bp.key,
             position_name: bp.display_name,
+            user_id: assignedProfile?.id || assignment?.user_id || null,
             member_name: assignedProfile?.full_name || 'Unassigned',
             avatar: getSafeAvatar(assignedProfile?.avatar_path),
             department: bp.display_name,
@@ -752,6 +754,32 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     await loadUserData();
   };
 
+  // Start Task (todo -> in_progress)
+  const startTask = async (taskId: string): Promise<{ success: boolean; status?: string; error?: string }> => {
+    if (isLiveSupabase && isUuid(taskId)) {
+      const supabase = createClient();
+      if (supabase) {
+        try {
+          const { data, error } = await supabase.rpc('start_task', { p_task_id: taskId });
+          if (!error) {
+            await loadUserData();
+            return { success: true, status: data?.status || 'in_progress' };
+          }
+          return { success: false, error: error.message };
+        } catch (e: any) {
+          return { success: false, error: e?.message || 'Failed to start task' };
+        }
+      }
+    }
+
+    setTasks((prev) =>
+      prev.map((t) =>
+        t.id === taskId ? { ...t, status: 'in_progress', updated_at: new Date().toISOString() } : t
+      )
+    );
+    return { success: true, status: 'in_progress' };
+  };
+
   // Member Task Submission RPC
   const submitTaskForVerification = async (taskId: string): Promise<{ success: boolean; status?: string; error?: string }> => {
     if (isLiveSupabase && isUuid(taskId)) {
@@ -763,9 +791,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             await loadUserData();
             return { success: true, status: data?.status };
           }
-          console.warn('submit_task_for_verification failed on live db, updating locally:', error.message);
+          return { success: false, error: error.message };
         } catch (e: any) {
-          console.warn('submit_task_for_verification RPC error:', e?.message);
+          return { success: false, error: e?.message || 'Failed to submit task' };
         }
       }
     }
@@ -786,7 +814,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return { success: true, status: 'waiting_verification' };
   };
 
-  // Task Verification Review RPC (Bureau Officers & Admins)
+  // Task Verification Review RPC (Bureau Officers, President & Admins)
   const verifyTask = async (
     taskId: string,
     approved: boolean,
@@ -805,7 +833,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             try {
               const targetTask = tasks.find((t) => t.id === taskId);
               const assigneeId = targetTask?.assignees?.[0]?.id || targetTask?.creator_id;
-              if (assigneeId) {
+              // Only send email on urgent tasks; non-urgent verifications use in-app notifications created by the RPC
+              if (assigneeId && targetTask?.priority === 'urgent') {
                 fetch('/api/email/dispatch', {
                   method: 'POST',
                   headers: { 'Content-Type': 'application/json' },
@@ -819,6 +848,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                       points: data?.points_awarded || (approved ? 10 : 0),
                       reviewerName: user?.full_name || 'Bureau Exécutif',
                       feedback: reason,
+                      isUrgent: true,
                     },
                   }),
                 }).catch(() => {});
@@ -827,9 +857,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             await loadUserData();
             return { success: true, status: data?.status, points: data?.points_awarded };
           }
-          console.warn('verify_task failed on live db, updating locally:', error.message);
+          return { success: false, error: error.message };
         } catch (e: any) {
-          console.warn('verify_task RPC error:', e?.message);
+          return { success: false, error: e?.message || 'Failed to verify task' };
         }
       }
     }
@@ -1093,6 +1123,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                       dueAt: newTaskData.due_at,
                       assigneeUserIds: assigneeIds,
                       assignedByName: user?.full_name || 'Bureau Exécutif',
+                      isUrgent: newTaskData.priority === 'urgent',
                     },
                   }),
                 }).catch(() => {});
@@ -3844,6 +3875,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         decisions,
         recruitmentApps,
         toggleTaskDone,
+        startTask,
         submitTaskForVerification,
         verifyTask,
         adminAdjustXp,
