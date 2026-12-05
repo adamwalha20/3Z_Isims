@@ -118,6 +118,9 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: false, error: 'Title, date, starts_at, and location are required' }, { status: 400 });
     }
 
+    const isPublished = publication_status === 'published';
+    const nowIso = new Date().toISOString();
+
     const { data: session, error } = await supabase
       .from('sessions')
       .insert({
@@ -137,8 +140,10 @@ export async function POST(req: NextRequest) {
         requires_checkout: Boolean(requires_checkout),
         requires_manual_verification: Boolean(requires_manual_verification),
         visibility,
-        publication_status: publication_status === 'published' ? 'published' : 'draft',
-        attendance_status: 'draft',
+        publication_status: isPublished ? 'published' : 'draft',
+        attendance_status: isPublished ? 'open' : 'draft',
+        attendance_open_at: isPublished ? nowIso : null,
+        opened_by: isPublished ? user.id : null,
       })
       .select()
       .single();
@@ -184,9 +189,16 @@ export async function PATCH(req: NextRequest) {
       updated_at: new Date().toISOString(),
     };
 
+    if (otherUpdates.publication_status === 'published' && !attendance_status) {
+      updates.attendance_status = 'open';
+      updates.attendance_open_at = new Date().toISOString();
+      updates.opened_by = user.id;
+    }
+
     if (attendance_status) {
       updates.attendance_status = attendance_status;
       if (attendance_status === 'open') {
+        updates.publication_status = 'published';
         updates.attendance_open_at = new Date().toISOString();
         updates.opened_by = user.id;
       } else if (attendance_status === 'closed') {
