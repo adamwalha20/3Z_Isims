@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
 import {
   Profile,
   GlobalRoleKey,
@@ -321,154 +321,131 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     updated_at: '2026-01-01T00:00:00.000Z',
   };
 
+  const isLoadingDataRef = useRef(false);
+
   const loadUserData = async () => {
     const supabase = createClient();
-    if (!supabase) return;
+    if (!supabase) {
+      setIsLoading(false);
+      return;
+    }
+
+    // Prevent concurrent duplicate load storms (e.g. mount + onAuthStateChange firing together)
+    if (isLoadingDataRef.current) return;
+    isLoadingDataRef.current = true;
+
+    // Hard failsafe: never allow "Loading workspace..." to hang forever on slow networks
+    const failsafeTimer = setTimeout(() => {
+      setIsLoading(false);
+    }, 6000);
 
     try {
       const { data: { session } } = await supabase.auth.getSession();
-      if (session?.user) {
-        setIsAuthenticated(true);
-
-        // 1. Fetch user profile and membership
-        const { data: profile } = await supabase
-          .from('profiles')
-          .select('*')
-          .eq('id', session.user.id)
-          .single();
-
-        const { data: userMembership } = await supabase
-          .from('club_memberships')
-          .select('*')
-          .eq('user_id', session.user.id)
-          .maybeSingle();
-
-        const currentEmail = session.user.email || profile?.email || '';
-        const isAdam = isSuperAdminEmail(currentEmail);
-
-        const approved = isAdam || userMembership?.membership_status === 'active';
-        setIsApproved(approved);
-
-        if (!userMembership) {
-          await supabase.from('club_memberships').insert({
-            user_id: session.user.id,
-            membership_status: isAdam ? 'active' : 'pending',
-          });
-        }
-
-        if (profile) {
-          setUser({
-            ...INITIAL_USER,
-            ...profile,
-            email: currentEmail,
-            membership: userMembership || {
-              id: `mem-${session.user.id}`,
-              user_id: session.user.id,
-              membership_status: isAdam ? 'active' : 'pending',
-              created_at: new Date().toISOString(),
-              updated_at: new Date().toISOString(),
-            },
-          });
-
-          if (!profile.student_id || !profile.study_field || !profile.skills || (profile.skills as string[]).length === 0) {
-            setNeedsOnboarding(true);
-          }
-        }
-
-        // 2. Fetch user's assigned role
-        let assignedRole: ActiveRole = 'member';
-        if (isAdam) {
-          assignedRole = 'admin';
-        } else {
-          const { data: roleRecords } = await supabase
-            .from('user_roles')
-            .select('role_id, roles(key, display_name)')
-            .eq('user_id', session.user.id);
-
-          if (roleRecords && roleRecords.length > 0) {
-            const roleKey = (roleRecords[0].roles as any)?.key;
-            if (roleKey === 'admin') assignedRole = 'admin';
-            else if (roleKey === 'bureau') assignedRole = 'bureau';
-            else assignedRole = 'member';
-          }
-        }
-        setActiveRole(assignedRole);
-
-        // 3. Fetch user's functional bureau positions
-        const { data: userPosData } = await supabase
-          .from('user_bureau_positions')
-          .select('position_id, bureau_positions(key, display_name)')
-          .eq('user_id', session.user.id);
-
-        const myPositions: string[] = (userPosData || [])
-          .map((p: any) => p.bureau_positions?.key)
-          .filter(Boolean);
-        setUserBureauPositions(myPositions);
-
-        if (assignedRole === 'bureau' && myPositions.length > 0) {
-          setActiveBureauPosition(myPositions[0] as any);
-        } else if (assignedRole === 'admin') {
-          setActiveBureauPosition('all');
-        }
-
-        // 4. Fetch user's achievements, notifications & email preferences concurrently
-        const [
-          { data: dbAch },
-          { data: dbNotifs },
-          { data: dbPrefs },
-        ] = await Promise.all([
-          supabase.from('member_achievements').select('*').eq('user_id', session.user.id),
-          supabase.from('notifications').select('*').or(`recipient_id.eq.${session.user.id},recipient_user_id.eq.${session.user.id}`).order('created_at', { ascending: false }),
-          supabase.from('email_preferences').select('*').eq('user_id', session.user.id).maybeSingle(),
-        ]);
-
-        setUserAchievements(dbAch && dbAch.length > 0 ? dbAch : []);
-        if (dbNotifs && dbNotifs.length > 0) {
-          setNotifications(dbNotifs as unknown as NotificationItem[]);
-        }
-        if (dbPrefs) {
-          setEmailPreferences(dbPrefs as unknown as EmailPreferences);
-        } else {
-          setEmailPreferences({
-            id: `pref-${session.user.id}`,
-            user_id: session.user.id,
-            meeting_reminders_enabled: true,
-            task_emails_enabled: true,
-            event_emails_enabled: true,
-            announcement_emails_enabled: true,
-          });
-        }
-      } else {
+      if (!session?.user) {
         setIsAuthenticated(false);
+        setIsApproved(false);
         setUser(null);
-        setUserAchievements(INITIAL_MEMBER_ACHIEVEMENTS.filter((a) => a.user_id === INITIAL_USER.id));
+        setIsLoading(false);
+        return;
       }
 
-      // 5. Fetch all club operational datasets concurrently via Promise.all
+      setIsAuthenticated(true);
+      const uid = session.user.id;
+
+      // 1. Critical Path (4 tiny single-row queries in parallel)
       const [
+        { data: profile },
+        { data: userMembership },
+        { data: roleRecords },
+        { data: userPosData },
+      ] = await Promise.all([
+        supabase.from('profiles').select('*').eq('id', uid).maybeSingle(),
+        supabase.from('club_memberships').select('*').eq('user_id', uid).maybeSingle(),
+        supabase.from('user_roles').select('role_id, roles(key, display_name)').eq('user_id', uid),
+        supabase.from('user_bureau_positions').select('position_id, bureau_positions(key, display_name)').eq('user_id', uid),
+      ]);
+
+      const currentEmail = session.user.email || profile?.email || '';
+      const isAdam = isSuperAdminEmail(currentEmail);
+
+      const approved = isAdam || userMembership?.membership_status === 'active';
+      setIsApproved(approved);
+
+      if (!userMembership) {
+        supabase.from('club_memberships').insert({
+          user_id: uid,
+          membership_status: isAdam ? 'active' : 'pending',
+        }).then(() => {});
+      }
+
+      if (profile) {
+        setUser({
+          ...INITIAL_USER,
+          ...profile,
+          email: currentEmail,
+          membership: userMembership || {
+            id: `mem-${uid}`,
+            user_id: uid,
+            membership_status: isAdam ? 'active' : 'pending',
+            created_at: new Date().toISOString(),
+            updated_at: new Date().toISOString(),
+          },
+        });
+
+        if (!profile.student_id || !profile.study_field || !profile.skills || (profile.skills as string[]).length === 0) {
+          setNeedsOnboarding(true);
+        }
+      }
+
+      // 2. Assigned role
+      let assignedRole: ActiveRole = 'member';
+      if (isAdam) {
+        assignedRole = 'admin';
+      } else if (roleRecords && roleRecords.length > 0) {
+        const roleKey = (roleRecords[0].roles as any)?.key;
+        if (roleKey === 'admin') assignedRole = 'admin';
+        else if (roleKey === 'bureau') assignedRole = 'bureau';
+        else assignedRole = 'member';
+      }
+      setActiveRole(assignedRole);
+
+      // 3. Functional bureau positions
+      const myPositions: string[] = (userPosData || [])
+        .map((p: any) => p.bureau_positions?.key)
+        .filter(Boolean);
+      setUserBureauPositions(myPositions);
+
+      if (assignedRole === 'bureau' && myPositions.length > 0) {
+        setActiveBureauPosition(myPositions[0] as any);
+      } else if (assignedRole === 'admin') {
+        setActiveBureauPosition('all');
+      }
+
+      // UNLOCK UI IMMEDIATELY — never block the screen waiting for 20+ club tables!
+      setIsLoading(false);
+
+      // If user is still pending approval, don't hammer the database with club-wide queries
+      if (!approved) {
+        return;
+      }
+
+      // 4. User-scoped data + Core club data (Batch 1: lightweight, essential)
+      const [
+        { data: dbAch },
+        { data: dbNotifs },
+        { data: dbPrefs },
         { data: allProfiles },
         { data: allMemberships },
         { data: allRoles },
         { data: posData },
         { data: dbTasks },
         { data: dbXp },
-        { data: dbRules },
-        { data: dbTx },
-        { data: dbMeetings },
-        { data: dbDepts },
-        { data: dbProjects },
-        { data: dbEvents },
         { data: dbAnnouncements },
-        { data: dbDocs },
-        { data: dbFin },
-        { data: dbBudgets },
-        { data: dbPartners },
-        { data: dbCamps },
-        { data: dbInits },
-        { data: dbDecs },
-        { data: dbApps },
-        { data: dbLogs },
+        { data: dbEvents },
       ] = await Promise.all([
+        supabase.from('member_achievements').select('*').eq('user_id', uid),
+        supabase.from('notifications').select('*').or(`recipient_id.eq.${uid},recipient_user_id.eq.${uid}`).order('created_at', { ascending: false }).limit(30),
+        supabase.from('email_preferences').select('*').eq('user_id', uid).maybeSingle(),
         supabase.from('profiles').select('*').order('created_at', { ascending: false }),
         supabase.from('club_memberships').select('*'),
         supabase.from('user_roles').select('user_id, roles(key, display_name)'),
@@ -487,8 +464,38 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           task_assignees(user_id, profiles!task_assignees_user_id_fkey(*))
         `).order('created_at', { ascending: false }),
         supabase.from('member_xp').select('*, profile:profiles(*)').order('total_xp', { ascending: false }),
+        supabase.from('announcements').select('*, author:profiles!announcements_author_id_fkey(*), department:departments(*)').order('created_at', { ascending: false }).limit(30),
+        supabase.from('events').select('*, organizer:profiles!events_organizer_id_fkey(*), department:departments(*)').order('starts_at', { ascending: true }).limit(50),
+      ]);
+
+      setUserAchievements(dbAch && dbAch.length > 0 ? dbAch : []);
+      if (dbNotifs && dbNotifs.length > 0) {
+        setNotifications(dbNotifs as unknown as NotificationItem[]);
+      }
+      if (dbPrefs) {
+        setEmailPreferences(dbPrefs as unknown as EmailPreferences);
+      } else {
+        setEmailPreferences({
+          id: `pref-${uid}`,
+          user_id: uid,
+          meeting_reminders_enabled: true,
+          task_emails_enabled: true,
+          event_emails_enabled: true,
+          announcement_emails_enabled: true,
+        });
+      }
+
+      // 5. Secondary club data (Batch 2: staggered after core data so we never saturate Postgres pool)
+      const [
+        { data: dbRules },
+        { data: dbTx },
+        { data: dbMeetings },
+        { data: dbDepts },
+        { data: dbProjects },
+        { data: dbDocs },
+      ] = await Promise.all([
         supabase.from('xp_rules').select('*').order('points', { ascending: true }),
-        supabase.from('xp_transactions').select('*, user:profiles!xp_transactions_user_id_fkey(*)').order('created_at', { ascending: false }),
+        supabase.from('xp_transactions').select('*, user:profiles!xp_transactions_user_id_fkey(*)').order('created_at', { ascending: false }).limit(50),
         supabase.from('meetings').select(`
           *,
           organizer:profiles!meetings_organizer_id_fkey(*),
@@ -497,21 +504,42 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           transcripts:meeting_transcripts(*, segments:meeting_transcript_segments(*)),
           summaries:meeting_summaries(*),
           action_items:meeting_action_items(*)
-        `).order('starts_at', { ascending: false }),
+        `).order('starts_at', { ascending: false }).limit(30),
         supabase.from('departments').select('*').order('name'),
-        supabase.from('projects').select('*, owner:profiles!projects_owner_id_fkey(*)').order('created_at', { ascending: false }),
-        supabase.from('events').select('*, organizer:profiles!events_organizer_id_fkey(*), department:departments(*)').order('starts_at', { ascending: true }),
-        supabase.from('announcements').select('*, author:profiles!announcements_author_id_fkey(*), department:departments(*)').order('created_at', { ascending: false }),
-        supabase.from('documents').select('*, uploader:profiles!documents_uploaded_by_fkey(*), department:departments(*)').order('created_at', { ascending: false }),
-        supabase.from('financial_transactions').select('*').order('date', { ascending: false }),
-        supabase.from('budgets').select('*').order('created_at', { ascending: false }),
-        supabase.from('partners').select('*').order('created_at', { ascending: false }),
-        supabase.from('marketing_campaigns').select('*').order('planned_date', { ascending: true }),
-        supabase.from('sustainability_initiatives').select('*').order('created_at', { ascending: false }),
-        supabase.from('decisions').select('*').order('decided_at', { ascending: false }),
-        supabase.from('recruitment_applications').select('*').order('created_at', { ascending: false }),
-        supabase.from('audit_logs').select('*, actor:profiles!audit_logs_actor_id_fkey(*)').order('created_at', { ascending: false }).limit(50),
+        supabase.from('projects').select('*, owner:profiles!projects_owner_id_fkey(*)').order('created_at', { ascending: false }).limit(30),
+        supabase.from('documents').select('*, uploader:profiles!documents_uploaded_by_fkey(*), department:departments(*)').order('created_at', { ascending: false }).limit(40),
       ]);
+
+      // 6. Bureau / Admin-only tables (regular members never waste DB connections fetching these)
+      let dbFin: any[] | null = null;
+      let dbBudgets: any[] | null = null;
+      let dbPartners: any[] | null = null;
+      let dbCamps: any[] | null = null;
+      let dbInits: any[] | null = null;
+      let dbDecs: any[] | null = null;
+      let dbApps: any[] | null = null;
+      let dbLogs: any[] | null = null;
+
+      if (assignedRole === 'admin' || assignedRole === 'bureau') {
+        const bureauResults = await Promise.all([
+          supabase.from('financial_transactions').select('*').order('date', { ascending: false }).limit(50),
+          supabase.from('budgets').select('*').order('created_at', { ascending: false }).limit(30),
+          supabase.from('partners').select('*').order('created_at', { ascending: false }).limit(50),
+          supabase.from('marketing_campaigns').select('*').order('planned_date', { ascending: true }).limit(40),
+          supabase.from('sustainability_initiatives').select('*').order('created_at', { ascending: false }).limit(40),
+          supabase.from('decisions').select('*').order('decided_at', { ascending: false }).limit(40),
+          supabase.from('recruitment_applications').select('*').order('created_at', { ascending: false }).limit(50),
+          supabase.from('audit_logs').select('*, actor:profiles!audit_logs_actor_id_fkey(*)').order('created_at', { ascending: false }).limit(40),
+        ]);
+        dbFin = bureauResults[0].data;
+        dbBudgets = bureauResults[1].data;
+        dbPartners = bureauResults[2].data;
+        dbCamps = bureauResults[3].data;
+        dbInits = bureauResults[4].data;
+        dbDecs = bureauResults[5].data;
+        dbApps = bureauResults[6].data;
+        dbLogs = bureauResults[7].data;
+      }
 
       if (allProfiles && allProfiles.length > 0) {
         const rolePriority: Record<string, number> = { admin: 3, bureau: 2, lead: 1, member: 0 };
@@ -627,6 +655,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } catch (err) {
       console.error('Error fetching Supabase auth, tasks & XP data:', err);
     } finally {
+      clearTimeout(failsafeTimer);
+      isLoadingDataRef.current = false;
       setIsLoading(false);
     }
   };
@@ -645,7 +675,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setIsLiveSupabase(true);
     loadUserData();
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === 'INITIAL_SESSION' || event === 'TOKEN_REFRESHED') {
+        return;
+      }
       if (session?.user) {
         setIsAuthenticated(true);
         loadUserData();
@@ -653,6 +686,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setIsAuthenticated(false);
         setIsApproved(false);
         setUser(null);
+        setIsLoading(false);
       }
     });
 
@@ -730,7 +764,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (debounceTimer) clearTimeout(debounceTimer);
       debounceTimer = setTimeout(() => {
         if (!isCancelled) refreshLiveTasksAndNotifications(uid);
-      }, 150);
+      }, 500);
     };
 
     const scheduleFullSync = () => {
@@ -738,10 +772,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (fullDebounceTimer) clearTimeout(fullDebounceTimer);
       fullDebounceTimer = setTimeout(() => {
         if (!isCancelled) loadUserData();
-      }, 300);
+      }, 3000);
     };
 
     let realtimeChannel: ReturnType<typeof supabase.channel> | null = null;
+    const isAdminOrBureauUser = activeRole === 'admin' || activeRole === 'bureau';
 
     const initRealtime = async () => {
       try {
@@ -753,7 +788,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       if (isCancelled) return;
 
-      realtimeChannel = supabase
+      let ch = supabase
         .channel(`hub_realtime_sync_${uid}`)
         .on(
           'postgres_changes',
@@ -780,15 +815,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         )
         .on('postgres_changes', { event: '*', schema: 'public', table: 'tasks' }, scheduleFastSync)
         .on('postgres_changes', { event: '*', schema: 'public', table: 'task_assignees' }, scheduleFastSync)
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'member_xp' }, scheduleFastSync)
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'meetings' }, scheduleFullSync)
         .on('postgres_changes', { event: '*', schema: 'public', table: 'announcements' }, scheduleFullSync)
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'club_memberships' }, scheduleFullSync)
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'user_roles' }, scheduleFullSync)
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'user_bureau_positions' }, scheduleFullSync)
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'projects' }, scheduleFullSync)
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'events' }, scheduleFullSync)
-        .subscribe();
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'events' }, scheduleFullSync);
+
+      // Prevent O(N^2) signup thundering herd: only Admin/Bureau subscribe to membership/role table broadcasts
+      if (isAdminOrBureauUser) {
+        ch = ch
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'club_memberships' }, scheduleFullSync)
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'user_roles' }, scheduleFullSync)
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'user_bureau_positions' }, scheduleFullSync);
+      }
+
+      realtimeChannel = ch.subscribe();
     };
 
     initRealtime();
@@ -802,12 +840,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     window.addEventListener('focus', handleVisibilityOrFocus);
     document.addEventListener('visibilitychange', handleVisibilityOrFocus);
 
-    // Lightweight fallback sync every 8s while tab is visible (handles restrictive Wi-Fi/proxies)
+    // Gentle fallback sync every 45s while tab is visible (avoids saturating Supabase under high concurrency)
     const fallbackInterval = setInterval(() => {
       if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
         refreshLiveTasksAndNotifications(uid);
       }
-    }, 8000);
+    }, 45000);
 
     return () => {
       isCancelled = true;
@@ -820,7 +858,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         supabase.removeChannel(realtimeChannel);
       }
     };
-  }, [isLiveSupabase, isAuthenticated, user?.id]);
+  }, [isLiveSupabase, isAuthenticated, user?.id, activeRole]);
 
   // Keep iPhone / Android PWA Home Screen red icon badge synced with unread count
   useEffect(() => {
