@@ -120,11 +120,11 @@ export default function AdminRolesPage() {
         {/* Navigation Back */}
         <div className="flex items-center justify-between gap-2 flex-wrap">
           <Link
-            href="/admin"
+            href={isAdminAccess ? '/admin' : '/'}
             className="flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900 transition-colors"
           >
             <ArrowLeft className="w-4 h-4" />
-            <span>Back to Admin</span>
+            <span>{isAdminAccess ? 'Back to Admin' : 'Back to Dashboard'}</span>
           </Link>
           <span className="text-[11px] font-medium bg-slate-100 text-slate-600 px-2.5 py-0.5 rounded-md">
             {currentMandate} Mandate

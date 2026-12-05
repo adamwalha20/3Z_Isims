@@ -104,6 +104,9 @@ export default function BottomNav() {
                     },
                   ]
                 : []),
+              ...(userBureauPositions.includes('president') && !isSuperAdmin
+                ? [{ label: 'Bureau Roles', href: '/admin/roles', icon: 'shield_person', desc: 'Assign the 12 executive mandates' }]
+                : []),
               { label: t('nav.bureauAttendance'), href: '/admin/attendance', icon: 'analytics', desc: 'Officer attendance breakdown' },
               { label: t('nav.projects'), href: '/projects', icon: 'rocket_launch', desc: 'Active student initiatives' },
               { label: t('nav.departments'), href: '/departments', icon: 'domain', desc: 'Club units & contributors' },

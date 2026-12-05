@@ -13,6 +13,7 @@ export interface RouteAccessRule {
   requiredPermissions?: PermissionKey[];
   requireAdmin?: boolean;
   allowRoles?: string[];
+  allowPositions?: string[];
   description: string;
 }
 
@@ -31,7 +32,8 @@ export const ROUTE_ACCESS_RULES: readonly RouteAccessRule[] = [
   {
     pathPrefix: '/admin/roles',
     requireAdmin: true,
-    description: 'Role assignment and elevation strictly requires Administrator',
+    allowPositions: ['president'],
+    description: 'Role assignment and bureau mandates accessible to Administrator and Club President',
   },
   {
     pathPrefix: '/admin/recycle-bin',
@@ -108,6 +110,13 @@ export function canAccessRoute(
   if (!matchingRule) {
     // Default: Authenticated user can view non-restricted pages (Dashboard, Tasks, Attendance Pass, Events, Ranking, Announcements, Profile)
     return { allowed: true };
+  }
+
+  if (matchingRule.allowPositions && matchingRule.allowPositions.length > 0) {
+    const userPositions = ctx.bureauPositions || [];
+    if (matchingRule.allowPositions.some((pos) => userPositions.includes(pos))) {
+      return { allowed: true };
+    }
   }
 
   if (matchingRule.requireAdmin) {

@@ -44,7 +44,7 @@ import {
 } from '@/components/dashboard/BureauWorkspaces';
 
 export default function DashboardPage() {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   const {
     user,
     activeRole,
@@ -87,18 +87,28 @@ export default function DashboardPage() {
   useEffect(() => {
     const now = new Date();
     const hour = now.getHours();
-    if (hour < 12) setGreetingText('Good morning');
-    else if (hour < 18) setGreetingText('Good afternoon');
-    else setGreetingText('Good evening');
+    if (locale === 'fr') {
+      if (hour < 12) setGreetingText('Bonjour');
+      else if (hour < 18) setGreetingText('Bon après-midi');
+      else setGreetingText('Bonsoir');
+    } else if (locale === 'ar-TN') {
+      if (hour < 12) setGreetingText('صباح الخير');
+      else setGreetingText('مساء الخير');
+    } else {
+      if (hour < 12) setGreetingText('Good morning');
+      else if (hour < 18) setGreetingText('Good afternoon');
+      else setGreetingText('Good evening');
+    }
 
+    const intlLocale = locale === 'ar-TN' ? 'ar-TN' : locale === 'fr' ? 'fr-FR' : 'en-US';
     setTodayLabel(
-      now.toLocaleDateString('en-US', {
+      now.toLocaleDateString(intlLocale, {
         weekday: 'long',
         month: 'short',
         day: 'numeric',
       })
     );
-  }, []);
+  }, [locale]);
 
   // Compute User XP & Rank
   const currentUserId = user?.id || 'usr-admin-001';
