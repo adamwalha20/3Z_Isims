@@ -1,4 +1,4 @@
-import webpush from 'web-push';
+import * as webpush from 'web-push';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
 
 const isUuid = (val: any): boolean =>
