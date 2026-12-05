@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import AppShell from '@/components/layout/AppShell';
 import { useAuth } from '@/lib/auth-context';
 import { useTranslation } from '@/lib/i18n/context';
@@ -42,7 +42,7 @@ import {
 import Modal from '@/components/ui/Modal';
 import DiscussionModal from '@/components/shared/DiscussionModal';
 
-type AssignMode = 'member' | 'bureau_member' | 'entire_bureau';
+type AssignMode = 'member' | 'all_members' | 'bureau_member' | 'entire_bureau';
 type ScopeTab = 'all' | 'mine' | 'review' | 'bureau' | 'created';
 
 export default function TasksPage() {
@@ -123,10 +123,14 @@ export default function TasksPage() {
   const [newTitle, setNewTitle] = useState('');
   const [newDesc, setNewDesc] = useState('');
   const [newPriority, setNewPriority] = useState<TaskPriority>('medium');
-  const [newDueAt, setNewDueAt] = useState(() => {
-    const d = new Date(Date.now() + 86400000 * 3);
-    return d.toISOString().slice(0, 10);
-  });
+  const [newDueAt, setNewDueAt] = useState('');
+  const [nowMs, setNowMs] = useState<number | null>(null);
+
+  useEffect(() => {
+    const now = Date.now();
+    setNowMs(now);
+    setNewDueAt(new Date(now + 86400000 * 3).toISOString().slice(0, 10));
+  }, []);
 
   // Review / Revision Modal state
   const [rejectModalTask, setRejectModalTask] = useState<Task | null>(null);
@@ -308,6 +312,9 @@ export default function TasksPage() {
       // Assign to all Bureau officers (excluding self if there are other bureau members)
       const others = bureauProfiles.filter((bp) => bp.id !== user?.id);
       finalAssignees = others.length > 0 ? others : bureauProfiles;
+    } else if (assignMode === 'all_members') {
+      const targetMembers = regularMembers.length > 0 ? regularMembers : members.filter((m) => m.id !== user?.id);
+      finalAssignees = targetMembers;
     } else {
       finalAssignees = members.filter((m) => selectedAssigneeIds.includes(m.id));
     }
@@ -743,6 +750,7 @@ export default function TasksPage() {
                   <TaskListItem
                     key={task.id}
                     task={task}
+                    nowMs={nowMs}
                     isBureauTask={isBureauTask}
                     creatorName={creatorName}
                     bureauPositionByUserId={bureauPositionByUserId}
@@ -922,43 +930,46 @@ export default function TasksPage() {
         }
       >
         <form id="create-task-modal-form" onSubmit={handleCreateTask} className="flex flex-col gap-4">
-          {/* Target Audience Mode (President / Admin gets Bureau options) */}
-          {isPresOrAdmin && (
-            <div>
-              <label className="text-xs font-semibold text-slate-700 block mb-1.5">Assign To</label>
-              <div className="grid grid-cols-3 gap-2">
-                {(
-                  [
-                    { key: 'member', label: 'Club Member(s)', icon: UserCheck },
-                    { key: 'bureau_member', label: 'Bureau Officer(s)', icon: ShieldCheck },
-                    { key: 'entire_bureau', label: 'Entire Bureau', icon: Users },
-                  ] as const
-                ).map((opt) => {
-                  const Icon = opt.icon;
-                  const active = assignMode === opt.key;
-                  return (
-                    <button
-                      key={opt.key}
-                      type="button"
-                      onClick={() => {
-                        setAssignMode(opt.key);
-                        setSelectedAssigneeIds([]);
-                        setAssigneeSearch('');
-                      }}
-                      className={`p-2.5 rounded-xl border text-left transition-all flex flex-col gap-1 ${
-                        active
-                          ? 'bg-emerald-50 border-[#0b6b4d] text-[#0b6b4d] ring-1 ring-[#0b6b4d]/20'
-                          : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
-                      }`}
-                    >
-                      <Icon className="w-4 h-4" />
-                      <span className="text-[11px] font-bold leading-tight">{opt.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
+          {/* Target Audience Mode */}
+          <div>
+            <label className="text-xs font-semibold text-slate-700 block mb-1.5">Assign To</label>
+            <div className={`grid gap-2 ${isPresOrAdmin ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-2'}`}>
+              {(
+                [
+                  { key: 'member', label: 'Club Member(s)', icon: UserCheck },
+                  { key: 'all_members', label: 'All Members', icon: Users },
+                  ...(isPresOrAdmin
+                    ? [
+                        { key: 'bureau_member' as AssignMode, label: 'Bureau Officer(s)', icon: ShieldCheck },
+                        { key: 'entire_bureau' as AssignMode, label: 'Entire Bureau', icon: Users },
+                      ]
+                    : []),
+                ] as { key: AssignMode; label: string; icon: any }[]
+              ).map((opt) => {
+                const Icon = opt.icon;
+                const active = assignMode === opt.key;
+                return (
+                  <button
+                    key={opt.key}
+                    type="button"
+                    onClick={() => {
+                      setAssignMode(opt.key);
+                      setSelectedAssigneeIds([]);
+                      setAssigneeSearch('');
+                    }}
+                    className={`p-2.5 rounded-xl border text-left transition-all flex flex-col gap-1 ${
+                      active
+                        ? 'bg-emerald-50 border-[#0b6b4d] text-[#0b6b4d] ring-1 ring-[#0b6b4d]/20'
+                        : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+                    }`}
+                  >
+                    <Icon className="w-4 h-4" />
+                    <span className="text-[11px] font-bold leading-tight">{opt.label}</span>
+                  </button>
+                );
+              })}
             </div>
-          )}
+          </div>
 
           <div>
             <label className="text-xs font-semibold text-slate-700">Task Title *</label>
@@ -1011,7 +1022,29 @@ export default function TasksPage() {
           </div>
 
           {/* Assignee Selector */}
-          {assignMode === 'entire_bureau' && isPresOrAdmin ? (
+          {assignMode === 'all_members' ? (
+            <div className="p-3.5 rounded-2xl bg-emerald-50/70 border border-emerald-200/80 flex flex-col gap-2">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <span className="text-xs font-bold text-emerald-950 flex items-center gap-1.5">
+                  <Users className="w-4 h-4 text-[#0b6b4d]" />
+                  All Club Members ({regularMembers.length > 0 ? regularMembers.length : members.filter((m) => m.id !== user?.id).length})
+                </span>
+                <span className="text-[10px] font-semibold text-emerald-700 bg-white px-2 py-0.5 rounded-full border border-emerald-200">
+                  Bureau Verification Required
+                </span>
+              </div>
+              <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto">
+                {(regularMembers.length > 0 ? regularMembers : members.filter((m) => m.id !== user?.id)).map((m) => (
+                  <span
+                    key={m.id}
+                    className="inline-flex items-center px-2 py-1 rounded-lg bg-white border border-emerald-200/80 text-[11px] font-medium text-slate-700"
+                  >
+                    {m.full_name}
+                  </span>
+                ))}
+              </div>
+            </div>
+          ) : assignMode === 'entire_bureau' && isPresOrAdmin ? (
             <div className="p-3.5 rounded-2xl bg-emerald-50/70 border border-emerald-200/80 flex flex-col gap-2">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold text-emerald-950 flex items-center gap-1.5">
@@ -1107,7 +1140,7 @@ export default function TasksPage() {
             <div className="flex items-center gap-1.5 font-semibold text-slate-800">
               <ShieldCheck className="w-3.5 h-3.5 text-[#0b6b4d]" />
               <span>
-                {assignMode === 'member'
+                {assignMode === 'member' || assignMode === 'all_members'
                   ? 'Verification required: A Bureau officer must approve before completion & XP.'
                   : 'Verification required: President / Creator must approve Bureau work before completion.'}
               </span>
@@ -1334,6 +1367,7 @@ function StatusBadge({ status }: { status: TaskStatus }) {
 
 function TaskListItem({
   task,
+  nowMs,
   isBureauTask,
   creatorName,
   bureauPositionByUserId,
@@ -1352,6 +1386,7 @@ function TaskListItem({
   onDiscuss,
 }: {
   task: Task;
+  nowMs: number | null;
   isBureauTask: boolean;
   creatorName?: string;
   bureauPositionByUserId: Map<string, string[]>;
@@ -1371,7 +1406,7 @@ function TaskListItem({
 }) {
   const isDone = task.status === 'done';
   const isWaiting = task.status === 'waiting_verification';
-  const isOverdue = Boolean(task.due_at && !isDone && new Date(task.due_at).getTime() < Date.now());
+  const isOverdue = Boolean(nowMs !== null && task.due_at && !isDone && new Date(task.due_at).getTime() < nowMs);
 
   const accentBar = isDone
     ? 'bg-emerald-500'
