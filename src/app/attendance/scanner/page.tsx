@@ -108,13 +108,20 @@ export default function AttendanceScannerPage() {
       const res = await fetch('/api/attendance/sessions');
       const data = await res.json();
       if (res.ok && data.success && data.sessions && data.sessions.length > 0) {
-        setSessions(data.sessions);
-        // Default to first open or draft session
-        const openSess = data.sessions.find((s: PhysicalSession) => s.attendance_status === 'open');
-        const defaultSess = openSess || data.sessions[0];
+        // Exclude finalized and closed sessions from the active scanner selector
+        const activeSessions = data.sessions.filter(
+          (s: PhysicalSession) => s.attendance_status !== 'finalized' && s.attendance_status !== 'closed'
+        );
+        setSessions(activeSessions);
+        // Default to first open or available active session
+        const openSess = activeSessions.find((s: PhysicalSession) => s.attendance_status === 'open');
+        const defaultSess = openSess || activeSessions[0] || null;
         if (defaultSess) {
           setSelectedSessionId(defaultSess.id);
           setSelectedSession(defaultSess);
+        } else {
+          setSelectedSessionId('');
+          setSelectedSession(null);
         }
       } else {
         setSessions([]);
@@ -149,10 +156,20 @@ export default function AttendanceScannerPage() {
       });
       const data = await res.json();
       if (res.ok && data.success) {
-        setSessions((prev) =>
-          prev.map((s) => (s.id === selectedSessionId ? { ...s, attendance_status: newStatus } : s))
-        );
-        setSelectedSession((prev) => (prev ? { ...prev, attendance_status: newStatus } : null));
+        if (newStatus === 'closed' || newStatus === 'finalized') {
+          setSessions((prev) => {
+            const remaining = prev.filter((s) => s.id !== selectedSessionId);
+            const next = remaining[0] || null;
+            setSelectedSessionId(next?.id || '');
+            setSelectedSession(next);
+            return remaining;
+          });
+        } else {
+          setSessions((prev) =>
+            prev.map((s) => (s.id === selectedSessionId ? { ...s, attendance_status: newStatus } : s))
+          );
+          setSelectedSession((prev) => (prev ? { ...prev, attendance_status: newStatus } : null));
+        }
       }
     } catch (err: any) {
       alert(`Error updating session status: ${err?.message}`);

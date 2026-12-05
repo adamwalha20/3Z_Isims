@@ -2,8 +2,10 @@
 
 import React, { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import AppShell from '@/components/layout/AppShell';
 import Modal from '@/components/ui/Modal';
+import EditSessionModal from '@/components/attendance/EditSessionModal';
 import { useAuth } from '@/lib/auth-context';
 import { PhysicalSession, SessionAttendance, AttendancePunctuality } from '@/types/database.types';
 import { getSafeAvatar } from '@/lib/constants/avatars';
@@ -27,12 +29,16 @@ import {
   Award,
   Sparkles,
   ShieldCheck,
+  Pencil,
+  Trash2,
+  Lock,
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { formatTunisDate, formatTunisTime } from '@/lib/email/timezone-utils';
 import { canAccessAttendanceScanner } from '@/lib/attendance/attendance-auth';
 
 export default function SessionAttendanceClient({ id: sessionId }: { id: string }) {
+  const router = useRouter();
   const { user, activeRole, isAdmin, userBureauPositions, activeBureauPosition, bureauMembers, isLiveSupabase } = useAuth();
   const isBureauOrAdmin = activeRole === 'admin' || activeRole === 'bureau' || isAdmin;
   const canScan = canAccessAttendanceScanner({
@@ -54,6 +60,36 @@ export default function SessionAttendanceClient({ id: sessionId }: { id: string 
   const [correctionNewStatus, setCorrectionNewStatus] = useState<AttendancePunctuality>('present');
   const [correctionReason, setCorrectionReason] = useState<string>('');
   const [isSavingCorrection, setIsSavingCorrection] = useState<boolean>(false);
+
+  // Edit & Delete draft session state
+  const [showEditModal, setShowEditModal] = useState<boolean>(false);
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState<boolean>(false);
+  const [isDeletingSession, setIsDeletingSession] = useState<boolean>(false);
+
+  const isFinalized = session?.attendance_status === 'finalized';
+  const isDraft = Boolean(
+    session && ((session as any).publication_status === 'draft' || session.attendance_status === 'draft')
+  );
+
+  const handleDeleteSession = async () => {
+    if (!session) return;
+    setIsDeletingSession(true);
+    try {
+      const res = await fetch(`/api/attendance/sessions?sessionId=${encodeURIComponent(session.id)}`, {
+        method: 'DELETE',
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        router.push('/attendance');
+      } else {
+        alert(data.error || 'Failed to delete session');
+      }
+    } catch (err: any) {
+      alert(err?.message || 'Error deleting session');
+    } finally {
+      setIsDeletingSession(false);
+    }
+  };
 
   // Fetch session and attendance records (only when authorized)
   const loadSessionData = async () => {
@@ -273,13 +309,15 @@ export default function SessionAttendanceClient({ id: sessionId }: { id: string 
             <span>Back to Sessions</span>
           </Link>
 
-          <Link
-            href="/attendance/scanner"
-            className="px-3 sm:px-3.5 py-2 rounded-xl bg-[#0b6b4d] hover:bg-[#08543c] text-white text-xs font-bold transition-colors flex items-center gap-1.5 shadow-xs shrink-0"
-          >
-            <Camera className="w-3.5 h-3.5" />
-            <span>Open Scanner</span>
-          </Link>
+          {!isFinalized && (
+            <Link
+              href="/attendance/scanner"
+              className="px-3 sm:px-3.5 py-2 rounded-xl bg-[#0b6b4d] hover:bg-[#08543c] text-white text-xs font-bold transition-colors flex items-center gap-1.5 shadow-xs shrink-0"
+            >
+              <Camera className="w-3.5 h-3.5" />
+              <span>Open Scanner</span>
+            </Link>
+          )}
         </div>
 
         {/* Empty State when Session Not Found */}
@@ -330,32 +368,71 @@ export default function SessionAttendanceClient({ id: sessionId }: { id: string 
 
               {/* Lifecycle Actions (Mobile-friendly wrap grid) */}
               <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 shrink-0">
-                {session.attendance_status !== 'open' ? (
-                  <button
-                    onClick={() => handleUpdateStatus('open')}
-                    className="px-3 py-2.5 sm:py-2 rounded-xl bg-[#0b6b4d] hover:bg-[#08543c] text-white text-xs font-bold transition-colors flex items-center justify-center gap-1.5 shadow-xs"
-                  >
-                    <Play className="w-3.5 h-3.5 shrink-0" />
-                    <span>Open Live</span>
-                  </button>
+                {isFinalized ? (
+                  <span className="col-span-2 sm:col-span-1 px-3 py-2 rounded-xl bg-blue-50 text-blue-800 border border-blue-200 text-xs font-bold flex items-center justify-center gap-1.5">
+                    <Lock className="w-3.5 h-3.5 shrink-0" />
+                    <span>Finalized &amp; Locked</span>
+                  </span>
                 ) : (
-                  <button
-                    onClick={() => handleUpdateStatus('paused')}
-                    className="px-3 py-2.5 sm:py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold transition-colors flex items-center justify-center gap-1.5 shadow-xs"
-                  >
-                    <Pause className="w-3.5 h-3.5 shrink-0" />
-                    <span>Pause</span>
-                  </button>
-                )}
+                  <>
+                    {session.attendance_status !== 'open' ? (
+                      <button
+                        onClick={() => handleUpdateStatus('open')}
+                        className="px-3 py-2.5 sm:py-2 rounded-xl bg-[#0b6b4d] hover:bg-[#08543c] text-white text-xs font-bold transition-colors flex items-center justify-center gap-1.5 shadow-xs"
+                      >
+                        <Play className="w-3.5 h-3.5 shrink-0" />
+                        <span>Open Live</span>
+                      </button>
+                    ) : (
+                      <button
+                        onClick={() => handleUpdateStatus('paused')}
+                        className="px-3 py-2.5 sm:py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold transition-colors flex items-center justify-center gap-1.5 shadow-xs"
+                      >
+                        <Pause className="w-3.5 h-3.5 shrink-0" />
+                        <span>Pause</span>
+                      </button>
+                    )}
 
-                {session.attendance_status !== 'closed' && session.attendance_status !== 'finalized' && (
-                  <button
-                    onClick={() => handleUpdateStatus('closed')}
-                    className="px-3 py-2.5 sm:py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-colors flex items-center justify-center gap-1.5"
-                  >
-                    <StopCircle className="w-3.5 h-3.5 shrink-0" />
-                    <span>Close</span>
-                  </button>
+                    {session.attendance_status !== 'closed' && (
+                      <button
+                        onClick={() => handleUpdateStatus('closed')}
+                        className="px-3 py-2.5 sm:py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-colors flex items-center justify-center gap-1.5"
+                      >
+                        <StopCircle className="w-3.5 h-3.5 shrink-0" />
+                        <span>Close</span>
+                      </button>
+                    )}
+
+                    {session.attendance_status === 'closed' && (
+                      <button
+                        onClick={() => handleUpdateStatus('finalized')}
+                        className="col-span-2 sm:col-span-1 px-3 py-2.5 sm:py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold transition-colors flex items-center justify-center gap-1.5 shadow-xs"
+                      >
+                        <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+                        <span>Finalize List</span>
+                      </button>
+                    )}
+
+                    {isDraft && (
+                      <button
+                        onClick={() => setShowEditModal(true)}
+                        className="px-3 py-2.5 sm:py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-bold transition-colors flex items-center justify-center gap-1.5"
+                      >
+                        <Pencil className="w-3.5 h-3.5 shrink-0" />
+                        <span>Edit</span>
+                      </button>
+                    )}
+
+                    {isDraft && (
+                      <button
+                        onClick={() => setShowDeleteConfirm(true)}
+                        className="px-3 py-2.5 sm:py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold transition-colors flex items-center justify-center gap-1.5"
+                      >
+                        <Trash2 className="w-3.5 h-3.5 shrink-0" />
+                        <span>Delete</span>
+                      </button>
+                    )}
+                  </>
                 )}
 
                 <Link
@@ -365,16 +442,6 @@ export default function SessionAttendanceClient({ id: sessionId }: { id: string 
                   <Award className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
                   <span>Certificates</span>
                 </Link>
-
-                {session.attendance_status === 'closed' && (
-                  <button
-                    onClick={() => handleUpdateStatus('finalized')}
-                    className="col-span-2 sm:col-span-1 px-3 py-2.5 sm:py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold transition-colors flex items-center justify-center gap-1.5 shadow-xs"
-                  >
-                    <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
-                    <span>Finalize List</span>
-                  </button>
-                )}
               </div>
             </div>
 
@@ -527,16 +594,18 @@ export default function SessionAttendanceClient({ id: sessionId }: { id: string 
                         </span>
                         <span className="font-extrabold text-emerald-700">+{rec.xp_awarded} XP</span>
                       </div>
-                      <button
-                        onClick={() => {
-                          setCorrectingRecord(rec);
-                          setCorrectionNewStatus(rec.attendance_status);
-                        }}
-                        className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 font-bold text-[11px] inline-flex items-center gap-1"
-                      >
-                        <Edit3 className="w-3 h-3" />
-                        <span>Correct</span>
-                      </button>
+                      {!isFinalized && (
+                        <button
+                          onClick={() => {
+                            setCorrectingRecord(rec);
+                            setCorrectionNewStatus(rec.attendance_status);
+                          }}
+                          className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 font-bold text-[11px] inline-flex items-center gap-1"
+                        >
+                          <Edit3 className="w-3 h-3" />
+                          <span>Correct</span>
+                        </button>
+                      )}
                     </div>
                   </div>
                 );
@@ -555,7 +624,7 @@ export default function SessionAttendanceClient({ id: sessionId }: { id: string 
                   <th className="py-2.5 px-3">Status</th>
                   <th className="py-2.5 px-3">XP</th>
                   <th className="py-2.5 px-3">Method</th>
-                  {isBureauOrAdmin && <th className="py-2.5 px-3 text-right">Actions</th>}
+                  {isBureauOrAdmin && !isFinalized && <th className="py-2.5 px-3 text-right">Actions</th>}
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -607,7 +676,7 @@ export default function SessionAttendanceClient({ id: sessionId }: { id: string 
                         <td className="py-3 px-3 uppercase text-[10px] font-bold text-slate-400">
                           {rec.verification_method}
                         </td>
-                        {isBureauOrAdmin && (
+                        {isBureauOrAdmin && !isFinalized && (
                           <td className="py-3 px-3 text-right">
                             <button
                               onClick={() => {
@@ -700,6 +769,45 @@ export default function SessionAttendanceClient({ id: sessionId }: { id: string 
               </form>
             </div>
           )}
+        </Modal>
+        {/* Edit Draft Session Modal */}
+        <EditSessionModal
+          session={showEditModal ? session : null}
+          onClose={() => setShowEditModal(false)}
+          onUpdated={(updated) => setSession(updated)}
+        />
+
+        {/* Delete Draft Session Modal */}
+        <Modal
+          isOpen={showDeleteConfirm}
+          onClose={() => setShowDeleteConfirm(false)}
+          maxWidth="sm"
+          icon={<Trash2 className="w-4 h-4 text-rose-600" />}
+          title="Delete Session"
+          subtitle="This action permanently removes the draft session"
+          footer={
+            <>
+              <button
+                type="button"
+                onClick={() => setShowDeleteConfirm(false)}
+                className="px-4 py-2 rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 font-medium text-xs"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={isDeletingSession}
+                onClick={handleDeleteSession}
+                className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-semibold text-xs disabled:opacity-50"
+              >
+                {isDeletingSession ? 'Deleting...' : 'Delete Session'}
+              </button>
+            </>
+          }
+        >
+          <p className="text-xs text-slate-600 leading-relaxed">
+            Are you sure you want to permanently delete <strong className="text-slate-900">{session?.title}</strong>?
+          </p>
         </Modal>
       </div>
     </AppShell>

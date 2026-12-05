@@ -6,6 +6,8 @@ import AppShell from '@/components/layout/AppShell';
 import { useAuth } from '@/lib/auth-context';
 import MemberQRCard from '@/components/attendance/MemberQRCard';
 import CreateSessionModal from '@/components/attendance/CreateSessionModal';
+import EditSessionModal from '@/components/attendance/EditSessionModal';
+import Modal from '@/components/ui/Modal';
 import { PhysicalSession, SessionAttendance } from '@/types/database.types';
 import {
   QrCode,
@@ -23,6 +25,8 @@ import {
   Sparkles,
   BarChart3,
   ExternalLink,
+  Pencil,
+  Trash2,
 } from 'lucide-react';
 import { formatTunisDate, formatTunisTime } from '@/lib/email/timezone-utils';
 import { createClient } from '@/lib/supabase/client';
@@ -50,6 +54,9 @@ export default function AttendanceMainPage() {
 
   // New Session Creation Modal state
   const [showCreateModal, setShowCreateModal] = useState<boolean>(false);
+  const [editingSession, setEditingSession] = useState<PhysicalSession | null>(null);
+  const [deletingSession, setDeletingSession] = useState<PhysicalSession | null>(null);
+  const [isDeletingSession, setIsDeletingSession] = useState<boolean>(false);
   const [newTitle, setNewTitle] = useState<string>('');
   const [newType, setNewType] = useState<string>('workshop');
   const [newDate, setNewDate] = useState<string>('2026-11-14');
@@ -432,7 +439,27 @@ export default function AttendanceMainPage() {
                         <span>+{sess.xp_on_time} XP</span>
                       </div>
 
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex items-center gap-1.5 flex-wrap justify-end">
+                        {isBureauOrAdmin && ((sess as any).publication_status === 'draft' || sess.attendance_status === 'draft') && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => setEditingSession(sess)}
+                              title="Edit draft session"
+                              className="p-1.5 rounded-lg bg-white hover:bg-slate-100 text-slate-600 border border-slate-200 transition-colors"
+                            >
+                              <Pencil className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setDeletingSession(sess)}
+                              title="Delete draft session"
+                              className="p-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 transition-colors"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </>
+                        )}
                         {isBureauOrAdmin && (sess as any).publication_status === 'draft' && (
                           <button
                             type="button"
@@ -488,6 +515,64 @@ export default function AttendanceMainPage() {
             setActiveTab('sessions');
           }}
         />
+
+        {/* Modal: Edit Draft Session */}
+        <EditSessionModal
+          session={editingSession}
+          onClose={() => setEditingSession(null)}
+          onUpdated={(updated) => {
+            setSessions((prev) => prev.map((s) => (s.id === updated.id ? updated : s)));
+          }}
+        />
+
+        {/* Modal: Delete Draft Session */}
+        <Modal
+          isOpen={Boolean(deletingSession)}
+          onClose={() => setDeletingSession(null)}
+          maxWidth="sm"
+          icon={<Trash2 className="w-4 h-4 text-rose-600" />}
+          title="Delete Draft Session"
+          subtitle="This permanently removes the session"
+          footer={
+            <>
+              <button
+                type="button"
+                onClick={() => setDeletingSession(null)}
+                className="px-4 py-2 rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 font-medium text-xs"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={isDeletingSession}
+                onClick={async () => {
+                  if (!deletingSession) return;
+                  setIsDeletingSession(true);
+                  try {
+                    const res = await fetch(
+                      `/api/attendance/sessions?sessionId=${encodeURIComponent(deletingSession.id)}`,
+                      { method: 'DELETE' }
+                    );
+                    if (res.ok) {
+                      setSessions((prev) => prev.filter((s) => s.id !== deletingSession.id));
+                      setDeletingSession(null);
+                    }
+                  } finally {
+                    setIsDeletingSession(false);
+                  }
+                }}
+                className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-semibold text-xs disabled:opacity-50"
+              >
+                {isDeletingSession ? 'Deleting...' : 'Delete Session'}
+              </button>
+            </>
+          }
+        >
+          <p className="text-xs text-slate-600 leading-relaxed">
+            Are you sure you want to permanently delete{' '}
+            <strong className="text-slate-900">{deletingSession?.title}</strong>?
+          </p>
+        </Modal>
       </div>
     </AppShell>
   );

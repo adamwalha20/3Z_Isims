@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
+import { getSupabaseAdmin } from '@/lib/supabase/admin';
 import { isSuperAdminEmail } from '@/lib/constants/auth';
 
 export async function GET(req: NextRequest) {
@@ -184,6 +185,24 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ success: false, error: 'Session ID is required' }, { status: 400 });
     }
 
+    // Check existing session: finalized sessions are permanently locked
+    const { data: existingSession } = await supabase
+      .from('sessions')
+      .select('id, attendance_status')
+      .eq('id', sessionId)
+      .maybeSingle();
+
+    if (!existingSession) {
+      return NextResponse.json({ success: false, error: 'Session not found' }, { status: 404 });
+    }
+
+    if (existingSession.attendance_status === 'finalized') {
+      return NextResponse.json(
+        { success: false, error: 'This session is finalized and locked. It cannot be reopened or edited.' },
+        { status: 400 }
+      );
+    }
+
     const updates: Record<string, any> = {
       ...otherUpdates,
       updated_at: new Date().toISOString(),
@@ -222,6 +241,48 @@ export async function PATCH(req: NextRequest) {
     }
 
     return NextResponse.json({ success: true, session: updated });
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : 'Unknown error';
+    return NextResponse.json({ success: false, error: message }, { status: 500 });
+  }
+}
+
+export async function DELETE(req: NextRequest) {
+  try {
+    const supabase = await createClient();
+    if (!supabase) {
+      return NextResponse.json({ success: false, error: 'Database unavailable' }, { status: 500 });
+    }
+
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) {
+      return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
+    }
+
+    const { data: isAuth } = await supabase.rpc('is_bureau_or_admin', { user_uuid: user.id });
+    const isAdam = isSuperAdminEmail(user.email);
+    if (!isAuth && !isAdam) {
+      return NextResponse.json({ success: false, error: 'Unauthorized: Only bureau officers and administrators can delete sessions' }, { status: 403 });
+    }
+
+    const { searchParams } = new URL(req.url);
+    let sessionId = searchParams.get('sessionId');
+    if (!sessionId) {
+      const body = await req.json().catch(() => ({}));
+      sessionId = body?.sessionId;
+    }
+
+    if (!sessionId) {
+      return NextResponse.json({ success: false, error: 'Session ID is required' }, { status: 400 });
+    }
+
+    const adminDb = getSupabaseAdmin();
+    const { error } = await adminDb.from('sessions').delete().eq('id', sessionId);
+    if (error) {
+      return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    }
+
+    return NextResponse.json({ success: true, deletedId: sessionId });
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : 'Unknown error';
     return NextResponse.json({ success: false, error: message }, { status: 500 });
