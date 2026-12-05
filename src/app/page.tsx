@@ -21,9 +21,11 @@ import {
   X,
   Bell,
   Check,
+  Calendar,
 } from 'lucide-react';
 import { canUserVerifyTask, canUserViewTask, isAssignedToUser } from '@/lib/permissions/task-workflow';
 import MemberQRCard from '@/components/attendance/MemberQRCard';
+import CreateSessionModal from '@/components/attendance/CreateSessionModal';
 import Modal from '@/components/ui/Modal';
 import {
   BureauPositionSelector,
@@ -67,6 +69,7 @@ export default function DashboardPage() {
 
   const [showQRModal, setShowQRModal] = useState(false);
   const [showNewTaskModal, setShowNewTaskModal] = useState(false);
+  const [showNewSessionModal, setShowNewSessionModal] = useState(false);
   const [taskFilter, setTaskFilter] = useState<'all' | 'todo' | 'in_progress' | 'waiting_verification' | 'done'>('all');
   const [greetingText, setGreetingText] = useState('');
   const [todayLabel, setTodayLabel] = useState('');
@@ -481,18 +484,27 @@ export default function DashboardPage() {
         ========================================================================= */}
         {activeRole === 'admin' ? (
           <section className="flex flex-col gap-3">
-            <div className="flex items-center justify-between px-0.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
               <div>
                 <h2 className="font-bold text-sm text-slate-900 tracking-tight">Bureau Workspaces</h2>
                 <p className="text-[11px] text-slate-500">Inspect or coordinate any executive role</p>
               </div>
-              <button
-                onClick={() => setShowNewTaskModal(true)}
-                className="px-3 py-1.5 rounded-xl bg-[#0b6b4d] hover:bg-[#08543c] text-white text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-2xs"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                <span>New task</span>
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => setShowNewSessionModal(true)}
+                  className="px-3 py-1.5 rounded-xl bg-white hover:bg-emerald-50 text-[#0b6b4d] border border-emerald-200 text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-2xs"
+                >
+                  <Calendar className="w-3.5 h-3.5" />
+                  <span>New Session</span>
+                </button>
+                <button
+                  onClick={() => setShowNewTaskModal(true)}
+                  className="px-3 py-1.5 rounded-xl bg-[#0b6b4d] hover:bg-[#08543c] text-white text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-2xs"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>New task</span>
+                </button>
+              </div>
             </div>
 
             <BureauPositionSelector />
@@ -502,18 +514,27 @@ export default function DashboardPage() {
           </section>
         ) : activeRole === 'bureau' ? (
           <section className="flex flex-col gap-3">
-            <div className="flex items-center justify-between px-0.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
               <div>
                 <h2 className="font-bold text-sm text-slate-900 tracking-tight">Role Workspace</h2>
                 <p className="text-[11px] text-slate-500">Your executive tools and active follow-ups</p>
               </div>
-              <button
-                onClick={() => setShowNewTaskModal(true)}
-                className="px-3 py-1.5 rounded-xl bg-[#0b6b4d] hover:bg-[#08543c] text-white text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-2xs"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                <span>Assign task</span>
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => setShowNewSessionModal(true)}
+                  className="px-3 py-1.5 rounded-xl bg-white hover:bg-emerald-50 text-[#0b6b4d] border border-emerald-200 text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-2xs"
+                >
+                  <Calendar className="w-3.5 h-3.5" />
+                  <span>New Session</span>
+                </button>
+                <button
+                  onClick={() => setShowNewTaskModal(true)}
+                  className="px-3 py-1.5 rounded-xl bg-[#0b6b4d] hover:bg-[#08543c] text-white text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-2xs"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Assign task</span>
+                </button>
+              </div>
             </div>
 
             {userBureauPositions.length > 1 && (
@@ -904,6 +925,12 @@ export default function DashboardPage() {
       >
         <MemberQRCard user={user} bureauPositions={userBureauPositions} />
       </Modal>
+
+      {/* New Physical Session Modal (Bureau & Admin) */}
+      <CreateSessionModal
+        isOpen={showNewSessionModal}
+        onClose={() => setShowNewSessionModal(false)}
+      />
     </AppShell>
   );
 }
