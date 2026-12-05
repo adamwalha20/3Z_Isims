@@ -27,7 +27,7 @@ import { getSafeAvatar } from '@/lib/constants/avatars';
 import { useCurrentMandate } from '@/lib/constants/mandate';
 
 export default function AdminRolesPage() {
-  const { user, bureauMembers, assignBureauPosition, setUserRole, members, approveMembership, isAdmin, activeRole } = useAuth();
+  const { user, bureauMembers, assignBureauPosition, setUserRole, members, approveMembership, isAdmin, activeRole, userBureauPositions } = useAuth();
   const currentMandate = useCurrentMandate();
   const [activeTab, setActiveTab] = useState<'bureau' | 'users'>('bureau');
   const [editingKey, setEditingKey] = useState<string | null>(null);
@@ -35,7 +35,9 @@ export default function AdminRolesPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [statusMessage, setStatusMessage] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
 
-  const isAuthorized = activeRole === 'admin' && (isAdmin || isSuperAdminEmail(user?.email) || user?.student_id?.toUpperCase().startsWith('ISIMS-ADMIN'));
+  const isPresident = (userBureauPositions || []).includes('president') && activeRole !== 'member';
+  const isAdminAccess = activeRole === 'admin' && (isAdmin || isSuperAdminEmail(user?.email) || user?.student_id?.toUpperCase().startsWith('ISIMS-ADMIN'));
+  const isAuthorized = isAdminAccess || isPresident;
 
   if (!isAuthorized) {
     return (
@@ -46,7 +48,7 @@ export default function AdminRolesPage() {
           </div>
           <h2 className="text-base font-extrabold text-slate-900">Access Restricted</h2>
           <p className="text-xs text-slate-500 max-w-sm">
-            Managing executive bureau positions and assigning roles is exclusively reserved for the designated administrator (adamwalha20@gmail.com).
+            Managing executive bureau positions and assigning roles is exclusively reserved for the Club President and Administrators.
           </p>
           <div className="mt-2 text-[11px] font-mono text-slate-400">
             Current account: {user?.email || 'Guest / Unverified'}

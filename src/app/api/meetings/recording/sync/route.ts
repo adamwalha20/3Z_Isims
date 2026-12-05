@@ -1,16 +1,31 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
-import { getSupabaseAdmin } from '@/lib/supabase/admin';
+import { getSupabaseAdmin, hasServiceRoleKey } from '@/lib/supabase/admin';
 import { executeMeetingProcessingPipeline } from '@/lib/meeting-baas/pipeline';
 import { getMeetingBaaSClient } from '@/lib/meeting-baas/client';
 import { getBotDetails } from '@/lib/meeting-baas/bots';
 import { isSuperAdminEmail } from '@/lib/constants/auth';
 
+export const maxDuration = 60;
+
 /**
  * Shared sync execution logic for both GET (auto-poller) and POST (manual/webhook sync)
  */
-async function executeSyncForMeeting(meetingId: string) {
-  const adminDb = getSupabaseAdmin();
+async function executeSyncForMeeting(meetingId: string, fallbackClient?: any) {
+  let adminDb: any = fallbackClient;
+  if (hasServiceRoleKey()) {
+    try {
+      adminDb = getSupabaseAdmin();
+    } catch {
+      adminDb = fallbackClient;
+    }
+  }
+  if (!adminDb) {
+    adminDb = await createClient();
+  }
+  if (!adminDb) {
+    return NextResponse.json({ success: false, error: 'Database unavailable' }, { status: 500 });
+  }
 
   // 1. Fetch meeting record
   const { data: meeting, error: meetErr } = await adminDb
@@ -197,13 +212,15 @@ export async function POST(req: NextRequest) {
       .eq('id', meetingId)
       .maybeSingle();
 
-    if (!meeting) {
-      const { data: adminMeeting } = await getSupabaseAdmin()
-        .from('meetings')
-        .select('*')
-        .eq('id', meetingId)
-        .maybeSingle();
-      meeting = adminMeeting;
+    if (!meeting && hasServiceRoleKey()) {
+      try {
+        const { data: adminMeeting } = await getSupabaseAdmin()
+          .from('meetings')
+          .select('*')
+          .eq('id', meetingId)
+          .maybeSingle();
+        meeting = adminMeeting;
+      } catch {}
     }
 
     if (!meeting) {
@@ -230,7 +247,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    return await executeSyncForMeeting(meetingId);
+    return await executeSyncForMeeting(meetingId, supabase);
   } catch (err: any) {
     console.error('Recording sync error:', err);
     return NextResponse.json(

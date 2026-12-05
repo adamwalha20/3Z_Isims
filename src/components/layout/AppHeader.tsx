@@ -32,6 +32,7 @@ export default function AppHeader() {
     setActiveRole,
     activeBureauPosition,
     setActiveBureauPosition,
+    userBureauPositions,
     bureauMembers,
     notifications,
     unreadNotificationCount,
@@ -277,10 +278,11 @@ export default function AppHeader() {
 
         {/* Right Controls */}
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-          {isSuperAdmin && activeRole === 'admin' && (
+          {((isSuperAdmin && activeRole === 'admin') ||
+            ((activeRole === 'bureau' || activeRole === 'admin') && userBureauPositions.includes('president'))) && (
             <Link
               href="/admin/roles"
-              className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200/80 text-slate-700 text-xs font-medium transition-colors"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200/80 text-slate-700 text-xs font-medium transition-colors"
             >
               <Shield className="w-3.5 h-3.5 text-emerald-700" />
               <span>{t('nav.roles')}</span>

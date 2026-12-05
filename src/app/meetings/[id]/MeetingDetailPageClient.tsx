@@ -467,15 +467,33 @@ export default function MeetingDetailPageClient({ id }: MeetingDetailPageClientP
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ meetingId: meeting.id }),
       });
-      const data = await res.json();
+      const rawText = await res.text();
+      let data: any = {};
+      try {
+        data = rawText ? JSON.parse(rawText) : {};
+      } catch {
+        throw new Error(
+          res.status === 504
+            ? 'Sync timed out while processing the recording. Please try again in a moment.'
+            : `Server returned an unexpected response (HTTP ${res.status}). Please try again.`
+        );
+      }
       if (!res.ok) throw new Error(data.error || 'Sync failed');
+
+      if (data.isReady === false) {
+        setFeedbackMessage({
+          type: 'success',
+          text: data.message || `Recording bot is currently ${data.status || 'active'}. Sync will finish once the meeting ends.`,
+        });
+        return;
+      }
 
       if (meeting?.id) {
         await fetchMeetingIntel(meeting.id);
       }
       setFeedbackMessage({
         type: 'success',
-        text: 'Meeting recording and AI analysis successfully synced! Updating view...',
+        text: data.message || 'Meeting recording and AI analysis successfully synced! Updating view...',
       });
       setTimeout(() => {
         window.location.reload();

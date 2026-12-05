@@ -29,21 +29,23 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Check if caller is superadmin or has admin role in database
+    // Check if caller is superadmin, admin role, or Club President
     const isSuperAdmin = isSuperAdminEmail(callerEmail);
     let isDbAdmin = false;
+    let isPresident = false;
 
     if (!isSuperAdmin) {
-      const { data: roleRecords } = await supabase
-        .from('user_roles')
-        .select('roles(key)')
-        .eq('user_id', user.id);
+      const [{ data: roleRecords }, { data: posRecords }] = await Promise.all([
+        supabase.from('user_roles').select('roles(key)').eq('user_id', user.id),
+        supabase.from('user_bureau_positions').select('bureau_positions(key)').eq('user_id', user.id),
+      ]);
       isDbAdmin = roleRecords?.some((r: any) => r.roles?.key === 'admin') || false;
+      isPresident = posRecords?.some((p: any) => p.bureau_positions?.key === 'president') || false;
     }
 
-    if (!isSuperAdmin && !isDbAdmin) {
+    if (!isSuperAdmin && !isDbAdmin && !isPresident) {
       return NextResponse.json(
-        { success: false, error: 'Unauthorized: Only club administrators can assign bureau mandates.' },
+        { success: false, error: 'Unauthorized: Only club administrators and the President can assign bureau mandates.' },
         { status: 403 }
       );
     }
