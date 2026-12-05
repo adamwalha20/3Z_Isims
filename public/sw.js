@@ -1,4 +1,4 @@
-const CACHE_NAME = '3zero-isims-v3';
+const CACHE_NAME = '3zero-isims-v4';
 const OFFLINE_URLS = ['/', '/attendance', '/manifest.json', '/logo.png', '/icons/icon-192.png?v=3', '/icons/apple-touch-icon.png?v=3'];
 
 self.addEventListener('install', (event) => {
@@ -41,6 +41,8 @@ self.addEventListener('push', (event) => {
     title: '3ZERO Club ISIMS',
     body: 'You have a new club update.',
     url: '/',
+    tag: 'zec-notification',
+    badge: 1,
   };
   try {
     if (event.data) {
@@ -50,14 +52,23 @@ self.addEventListener('push', (event) => {
     if (event.data) payload.body = event.data.text();
   }
 
-  event.waitUntil(
+  const tasks = [
     self.registration.showNotification(payload.title, {
       body: payload.body,
       icon: '/icons/icon-192.png?v=3',
       badge: '/icons/icon-192.png?v=3',
+      tag: payload.tag || 'zec-notification',
+      renotify: true,
       data: { url: payload.url || '/' },
-    })
-  );
+    }),
+  ];
+
+  // Show red notification count badge on iPhone / Android Home Screen app icon
+  if (self.navigator && typeof self.navigator.setAppBadge === 'function') {
+    tasks.push(self.navigator.setAppBadge(Number(payload.badge) || 1).catch(() => {}));
+  }
+
+  event.waitUntil(Promise.all(tasks));
 });
 
 self.addEventListener('notificationclick', (event) => {
@@ -66,8 +77,12 @@ self.addEventListener('notificationclick', (event) => {
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
       for (const client of clients) {
-        if (client.url.includes(targetUrl) && 'focus' in client) {
-          return client.focus();
+        if ('focus' in client) {
+          client.focus();
+          if ('navigate' in client) {
+            client.navigate(targetUrl).catch(() => {});
+          }
+          return;
         }
       }
       if (self.clients.openWindow) {

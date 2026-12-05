@@ -1,5 +1,6 @@
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
 import { sendTransactionalEmail } from '@/lib/email/resend-service';
+import { sendWebPushToUsers } from '@/lib/push/web-push-service';
 import {
   generateTaskEmailHtml,
   generateEventEmailHtml,
@@ -66,6 +67,15 @@ export async function dispatchTaskAssignmentNotification(params: TaskAssignmentP
   } catch (e) {
     console.warn('[Task Notification] Failed to insert in-app notifications:', e);
   }
+
+  // Always send Web Push to subscribed phones (Home Screen & Lock Screen alert + red badge)
+  await sendWebPushToUsers({
+    userIds: validUserIds,
+    title: shouldSendEmail ? `🔥 Urgent Task: ${taskTitle}` : `New Task: ${taskTitle}`,
+    body: `${assignedByName} assigned you "${taskTitle}" (${priority} priority).`,
+    url: '/tasks',
+    tag: `task-assigned-${taskId}`,
+  }).catch(() => {});
 
   // Only send transactional emails when the task is URGENT (avoid email spam)
   if (!shouldSendEmail) {
@@ -152,7 +162,18 @@ export async function dispatchTaskVerificationNotification(params: TaskVerificat
 
   if (!isUuid(assigneeId)) return { dispatched: 0 };
 
-  // Non-urgent task verifications are handled via in-app notifications (created by verify_task RPC)
+  // Always send phone Web Push for approval / revision feedback
+  await sendWebPushToUsers({
+    userIds: [assigneeId],
+    title: approved ? `✅ Task Approved (+${points} XP)` : `📝 Changes Requested`,
+    body: approved
+      ? `${reviewerName} approved "${taskTitle}". +${points} XP awarded!`
+      : `${reviewerName} requested changes on "${taskTitle}": ${feedback || 'Please revise.'}`,
+    url: '/tasks',
+    tag: `task-verify-${taskId}`,
+  }).catch(() => {});
+
+  // Non-urgent task verifications are handled via in-app + phone push (no email spam)
   if (!isUrgent) {
     return { dispatched: 0, emailSkippedReason: 'non_urgent_in_app_only' };
   }
@@ -256,6 +277,14 @@ export async function dispatchAnnouncementBroadcastNotification(params: Announce
     const { error: nErr } = await supabase.from('notifications').insert(notifRows);
     if (!nErr) inAppCreated = notifRows.length;
   } catch {}
+
+  await sendWebPushToUsers({
+    userIds: profiles.map((p) => p.id),
+    title: isPinned || isUrgent ? `📢 ${title}` : `Announcement: ${title}`,
+    body: body.slice(0, 140),
+    url: '/announcements',
+    tag: `announcement-${announcementId}`,
+  }).catch(() => {});
 
   // Only send broadcast email if marked urgent or pinned
   if (!isUrgent && !isPinned) {
@@ -458,6 +487,14 @@ export async function dispatchMeetingInviteNotification(params: MeetingInvitePar
     const { error: nErr } = await supabase.from('notifications').insert(notifRows);
     if (!nErr) inAppCreated = notifRows.length;
   } catch {}
+
+  await sendWebPushToUsers({
+    userIds: profiles.map((p) => p.id),
+    title: `📅 Meeting: ${meetingTitle}`,
+    body: `${organizerName} scheduled "${meetingTitle}".`,
+    url: '/meetings',
+    tag: `meeting-${meetingId}`,
+  }).catch(() => {});
 
   if (!isUrgent) {
     return { dispatched: 0, inAppCreated, emailSkippedReason: 'non_urgent_in_app_only' };

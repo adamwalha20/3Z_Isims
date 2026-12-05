@@ -8,6 +8,7 @@ import {
   dispatchMeetingInviteNotification,
 } from '@/lib/email/notification-dispatcher';
 import { sendTransactionalEmail } from '@/lib/email/resend-service';
+import { sendWebPushToUsers } from '@/lib/push/web-push-service';
 import { generateTaskEmailHtml, generateAnnouncementEmailHtml, generateMeetingEmailHtml, generateEventEmailHtml } from '@/lib/email/email-templates';
 
 export async function POST(req: NextRequest) {
@@ -44,6 +45,22 @@ export async function POST(req: NextRequest) {
           appUrl,
         });
         return NextResponse.json({ success: true, ...result });
+      }
+
+      case 'task_submitted': {
+        const reviewerIds: string[] = Array.isArray(payload?.reviewerIds)
+          ? payload.reviewerIds
+          : payload?.reviewerId
+          ? [payload.reviewerId]
+          : [];
+        const pushRes = await sendWebPushToUsers({
+          userIds: reviewerIds,
+          title: '🔍 Task Ready for Verification',
+          body: `${payload?.submitterName || 'A member'} submitted "${payload?.taskTitle || 'a task'}" for your review.`,
+          url: '/tasks',
+          tag: `task-submitted-${payload?.taskId || Date.now()}`,
+        });
+        return NextResponse.json({ success: true, ...pushRes });
       }
 
       case 'announcement': {

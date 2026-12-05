@@ -9,14 +9,54 @@ interface BeforeInstallPromptEvent extends Event {
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed'; platform: string }>;
 }
 
+function urlBase64ToUint8Array(base64String: string): Uint8Array<ArrayBuffer> {
+  const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
+  const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+  const rawData = window.atob(base64);
+  const outputArray = new Uint8Array(new ArrayBuffer(rawData.length));
+  for (let i = 0; i < rawData.length; ++i) {
+    outputArray[i] = rawData.charCodeAt(i);
+  }
+  return outputArray;
+}
+
 export default function PwaInstallAndPushManager() {
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [isIos, setIsIos] = useState(false);
   const [isStandalone, setIsStandalone] = useState(false);
   const [dismissed, setDismissed] = useState(true);
+  const [pushBannerDismissed, setPushBannerDismissed] = useState(true);
   const [showIosGuide, setShowIosGuide] = useState(false);
   const [notifPermission, setNotifPermission] = useState<NotificationPermission | 'unsupported'>('default');
   const [pushMessage, setPushMessage] = useState('');
+
+  const syncPushSubscription = async (iosDevice: boolean) => {
+    try {
+      const vapidKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
+      if (!vapidKey || !('serviceWorker' in navigator)) return;
+      const reg = await navigator.serviceWorker.ready;
+      if (!('pushManager' in reg)) return;
+
+      let sub = await reg.pushManager.getSubscription();
+      if (!sub) {
+        sub = await reg.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: urlBase64ToUint8Array(vapidKey),
+        });
+      }
+
+      await fetch('/api/push/subscribe', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ...sub.toJSON(),
+          deviceType: iosDevice ? 'ios_pwa' : 'android_or_desktop',
+        }),
+      });
+    } catch {
+      // Ignore silent sync errors
+    }
+  };
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -29,13 +69,21 @@ export default function PwaInstallAndPushManager() {
     const ua = window.navigator.userAgent;
     const iosDevice = /iPad|iPhone|iPod/.test(ua) && !(window as any).MSStream;
     const standaloneMode =
-      window.matchMedia('(display-mode: standalone)').matches || (window.navigator as any).standalone === true;
+      window.matchMedia('(display-mode: standalone)').matches || (window as any).standalone === true;
 
     setIsIos(iosDevice);
     setIsStandalone(standaloneMode);
 
     if ('Notification' in window) {
       setNotifPermission(Notification.permission);
+      if (Notification.permission === 'granted') {
+        syncPushSubscription(iosDevice);
+      } else if (Notification.permission === 'default') {
+        const pushDismissed = localStorage.getItem('3z_push_banner_dismissed') === '1';
+        if (!pushDismissed && (standaloneMode || !iosDevice)) {
+          setPushBannerDismissed(false);
+        }
+      }
     } else {
       setNotifPermission('unsupported');
     }
@@ -58,6 +106,11 @@ export default function PwaInstallAndPushManager() {
   const handleDismiss = () => {
     setDismissed(true);
     localStorage.setItem('3z_pwa_banner_dismissed', '1');
+  };
+
+  const handleDismissPushBanner = () => {
+    setPushBannerDismissed(true);
+    localStorage.setItem('3z_push_banner_dismissed', '1');
   };
 
   const handleInstallClick = async () => {
@@ -83,38 +136,51 @@ export default function PwaInstallAndPushManager() {
 
     const permission = await Notification.requestPermission();
     setNotifPermission(permission);
+    setPushBannerDismissed(true);
 
     if (permission === 'granted') {
-      try {
-        const reg = await navigator.serviceWorker.ready;
-        const vapidKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
-        if (vapidKey && 'pushManager' in reg) {
-          const sub = await reg.pushManager.subscribe({
-            userVisibleOnly: true,
-            applicationServerKey: vapidKey,
-          });
-          await fetch('/api/push/subscribe', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              ...sub.toJSON(),
-              deviceType: isIos ? 'ios_pwa' : 'android_or_desktop',
-            }),
-          });
-        }
-        setPushMessage('Push alerts enabled! You will get meeting & task alerts on this device.');
-        setTimeout(() => setPushMessage(''), 4000);
-      } catch {
-        setPushMessage('Browser notifications enabled for this device.');
-        setTimeout(() => setPushMessage(''), 4000);
-      }
+      await syncPushSubscription(isIos);
+      setPushMessage('Phone notifications enabled! Alerts will appear on your Lock & Home Screen.');
+      setTimeout(() => setPushMessage(''), 4500);
     }
   };
 
   const showInstallBanner = !dismissed && !isStandalone && (Boolean(deferredPrompt) || isIos);
+  const showPushBanner = !showInstallBanner && !pushBannerDismissed && notifPermission === 'default';
 
   return (
     <>
+      {showPushBanner && (
+        <div className="fixed bottom-20 lg:bottom-5 right-3.5 left-3.5 sm:left-auto sm:right-5 sm:max-w-sm z-40 animate-sheet-up">
+          <div className="bg-slate-900 text-white rounded-2xl p-3.5 shadow-xl border border-emerald-500/30 flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-[#0b6b4d] flex items-center justify-center shrink-0">
+              <Bell className="w-5 h-5 text-emerald-100" />
+            </div>
+            <div className="flex-1 min-w-0">
+              <p className="text-xs font-bold leading-tight">Enable Home Screen Alerts</p>
+              <p className="text-[11px] text-slate-300 mt-0.5 leading-snug">
+                Get lock screen alerts &amp; red icon badge for tasks and reviews
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={handleEnableNotifications}
+              className="px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold shrink-0 transition-colors"
+            >
+              Enable
+            </button>
+            <button
+              type="button"
+              onClick={handleDismissPushBanner}
+              aria-label="Dismiss notification prompt"
+              className="p-1 text-slate-400 hover:text-white transition-colors"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      )}
+
       {showInstallBanner && (
         <div className="fixed bottom-20 lg:bottom-5 right-3.5 left-3.5 sm:left-auto sm:right-5 sm:max-w-sm z-40 animate-sheet-up">
           <div className="bg-slate-900 text-white rounded-2xl p-3.5 shadow-xl border border-slate-700/80 flex items-center gap-3">
@@ -218,7 +284,7 @@ export default function PwaInstallAndPushManager() {
           </div>
 
           <div className="p-3 rounded-xl bg-amber-50/80 border border-amber-200/80 text-[11px] text-amber-900 leading-relaxed">
-            <strong>Bonus:</strong> Even before installing, critical meeting reminders and task updates are automatically sent to your email so iPhone users never miss anything.
+            <strong>Tip:</strong> After opening the installed Home Screen app, tap <strong>Enable</strong> on the notification banner to receive Lock Screen alerts and Home Screen icon badges.
           </div>
         </div>
       </Modal>

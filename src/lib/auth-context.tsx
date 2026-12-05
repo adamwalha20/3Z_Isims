@@ -822,6 +822,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
   }, [isLiveSupabase, isAuthenticated, user?.id]);
 
+  // Keep iPhone / Android PWA Home Screen red icon badge synced with unread count
+  useEffect(() => {
+    if (typeof navigator === 'undefined') return;
+    const nav = navigator as any;
+    const unread = notifications.filter((n) => !n.is_read && !n.read_at).length;
+    if (typeof nav.setAppBadge === 'function') {
+      if (unread > 0) {
+        nav.setAppBadge(unread).catch(() => {});
+      } else if (typeof nav.clearAppBadge === 'function') {
+        nav.clearAppBadge().catch(() => {});
+      }
+    }
+  }, [notifications]);
+
   const refreshXpData = async () => {
     await loadUserData();
   };
@@ -860,6 +874,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         try {
           const { data, error } = await supabase.rpc('submit_task_for_verification', { p_task_id: taskId });
           if (!error) {
+            try {
+              const targetTask = tasks.find((t) => t.id === taskId);
+              if (targetTask?.creator_id && targetTask.creator_id !== user?.id) {
+                fetch('/api/email/dispatch', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({
+                    action: 'task_submitted',
+                    payload: {
+                      taskId,
+                      taskTitle: targetTask.title,
+                      reviewerId: targetTask.creator_id,
+                      submitterName: user?.full_name || 'A member',
+                    },
+                  }),
+                }).catch(() => {});
+              }
+            } catch {}
             await loadUserData();
             return { success: true, status: data?.status };
           }
@@ -904,9 +936,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           if (!error) {
             try {
               const targetTask = tasks.find((t) => t.id === taskId);
-              const assigneeId = targetTask?.assignees?.[0]?.id || targetTask?.creator_id;
-              // Only send email on urgent tasks; non-urgent verifications use in-app notifications created by the RPC
-              if (assigneeId && targetTask?.priority === 'urgent') {
+              const assigneeId =
+                targetTask?.submitted_by || targetTask?.assignees?.[0]?.id || targetTask?.creator_id;
+              // Always trigger phone Web Push; Email is sent ONLY when isUrgent === true
+              if (assigneeId) {
                 fetch('/api/email/dispatch', {
                   method: 'POST',
                   headers: { 'Content-Type': 'application/json' },
@@ -920,7 +953,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                       points: data?.points_awarded || (approved ? 10 : 0),
                       reviewerName: user?.full_name || 'Bureau Exécutif',
                       feedback: reason,
-                      isUrgent: true,
+                      isUrgent: targetTask?.priority === 'urgent',
                     },
                   }),
                 }).catch(() => {});
