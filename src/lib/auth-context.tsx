@@ -656,99 +656,171 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
     });
 
-    // Realtime listener across all published core tables
-    const realtimeChannel = supabase
-      .channel('public:hub_realtime_sync')
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'notifications' },
-        (payload) => {
-          if (payload.eventType === 'INSERT') {
-            const newItem = payload.new as NotificationItem;
-            setNotifications((prev) => [newItem, ...prev.filter((n) => n.id !== newItem.id)]);
-          } else if (payload.eventType === 'UPDATE') {
-            const updatedItem = payload.new as NotificationItem;
-            setNotifications((prev) =>
-              prev.map((n) => (n.id === updatedItem.id ? { ...n, ...updatedItem } : n))
-            );
-          } else if (payload.eventType === 'DELETE') {
-            const deletedId = (payload.old as any)?.id;
-            if (deletedId) {
-              setNotifications((prev) => prev.filter((n) => n.id !== deletedId));
-            }
-          }
-        }
-      )
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'tasks' },
-        () => {
-          loadUserData();
-        }
-      )
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'meetings' },
-        () => {
-          loadUserData();
-        }
-      )
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'announcements' },
-        () => {
-          loadUserData();
-        }
-      )
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'member_xp' },
-        () => {
-          loadUserData();
-        }
-      )
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'club_memberships' },
-        () => {
-          loadUserData();
-        }
-      )
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'user_roles' },
-        () => {
-          loadUserData();
-        }
-      )
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'user_bureau_positions' },
-        () => {
-          loadUserData();
-        }
-      )
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'projects' },
-        () => {
-          loadUserData();
-        }
-      )
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'events' },
-        () => {
-          loadUserData();
-        }
-      )
-      .subscribe();
-
     return () => {
       subscription?.unsubscribe();
-      supabase.removeChannel(realtimeChannel);
     };
   }, []);
+
+  // Fast, targeted live refresh for tasks, notifications, and XP (used by Realtime & focus sync)
+  const refreshLiveTasksAndNotifications = async (targetUserId?: string) => {
+    const uid = targetUserId || user?.id;
+    if (!uid || !isUuid(uid)) return;
+    const supabase = createClient();
+    if (!supabase) return;
+
+    try {
+      const [{ data: dbTasks }, { data: dbNotifs }, { data: dbXp }] = await Promise.all([
+        supabase
+          .from('tasks')
+          .select(`
+            *,
+            department:departments(*),
+            project:projects(*),
+            creator:profiles!tasks_creator_id_fkey(*),
+            task_assignees(user_id, profiles!task_assignees_user_id_fkey(*))
+          `)
+          .order('created_at', { ascending: false }),
+        supabase
+          .from('notifications')
+          .select('*')
+          .eq('recipient_id', uid)
+          .order('created_at', { ascending: false })
+          .limit(30),
+        supabase
+          .from('member_xp')
+          .select('*, profile:profiles(*)')
+          .order('total_xp', { ascending: false }),
+      ]);
+
+      if (dbTasks) {
+        const mappedTasks: Task[] = dbTasks
+          .filter((t: any) => !t.is_deleted)
+          .map((t: any) => ({
+            ...t,
+            assignees: t.task_assignees?.map((ta: any) => ta.profiles).filter(Boolean) || [],
+          }));
+        setTasks(mappedTasks);
+      }
+
+      if (dbNotifs) {
+        setNotifications(dbNotifs as NotificationItem[]);
+      }
+
+      if (dbXp) {
+        setMemberXpList(dbXp);
+      }
+    } catch {
+      // Silent fallback on transient network hiccups
+    }
+  };
+
+  // Authenticated Realtime subscriptions + focus/visibility & silent fallback sync
+  useEffect(() => {
+    if (!isLiveSupabase || !isAuthenticated || !user?.id || !isUuid(user.id)) return;
+    const supabase = createClient();
+    if (!supabase) return;
+
+    const uid = user.id;
+    let isCancelled = false;
+    let debounceTimer: ReturnType<typeof setTimeout> | null = null;
+    let fullDebounceTimer: ReturnType<typeof setTimeout> | null = null;
+
+    const scheduleFastSync = () => {
+      if (isCancelled) return;
+      if (debounceTimer) clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(() => {
+        if (!isCancelled) refreshLiveTasksAndNotifications(uid);
+      }, 150);
+    };
+
+    const scheduleFullSync = () => {
+      if (isCancelled) return;
+      if (fullDebounceTimer) clearTimeout(fullDebounceTimer);
+      fullDebounceTimer = setTimeout(() => {
+        if (!isCancelled) loadUserData();
+      }, 300);
+    };
+
+    let realtimeChannel: ReturnType<typeof supabase.channel> | null = null;
+
+    const initRealtime = async () => {
+      try {
+        const { data: sessionData } = await supabase.auth.getSession();
+        if (sessionData?.session?.access_token) {
+          supabase.realtime.setAuth(sessionData.session.access_token);
+        }
+      } catch {}
+
+      if (isCancelled) return;
+
+      realtimeChannel = supabase
+        .channel(`hub_realtime_sync_${uid}`)
+        .on(
+          'postgres_changes',
+          { event: '*', schema: 'public', table: 'notifications', filter: `recipient_id=eq.${uid}` },
+          (payload) => {
+            if (payload.eventType === 'INSERT') {
+              const newItem = payload.new as NotificationItem;
+              setNotifications((prev) => [newItem, ...prev.filter((n) => n.id !== newItem.id)]);
+              if (newItem.target_type === 'task') {
+                scheduleFastSync();
+              }
+            } else if (payload.eventType === 'UPDATE') {
+              const updatedItem = payload.new as NotificationItem;
+              setNotifications((prev) =>
+                prev.map((n) => (n.id === updatedItem.id ? { ...n, ...updatedItem } : n))
+              );
+            } else if (payload.eventType === 'DELETE') {
+              const deletedId = (payload.old as any)?.id;
+              if (deletedId) {
+                setNotifications((prev) => prev.filter((n) => n.id !== deletedId));
+              }
+            }
+          }
+        )
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'tasks' }, scheduleFastSync)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'task_assignees' }, scheduleFastSync)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'member_xp' }, scheduleFastSync)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'meetings' }, scheduleFullSync)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'announcements' }, scheduleFullSync)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'club_memberships' }, scheduleFullSync)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'user_roles' }, scheduleFullSync)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'user_bureau_positions' }, scheduleFullSync)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'projects' }, scheduleFullSync)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'events' }, scheduleFullSync)
+        .subscribe();
+    };
+
+    initRealtime();
+
+    // Instant sync when returning to the tab or refocusing the window
+    const handleVisibilityOrFocus = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+        scheduleFastSync();
+      }
+    };
+    window.addEventListener('focus', handleVisibilityOrFocus);
+    document.addEventListener('visibilitychange', handleVisibilityOrFocus);
+
+    // Lightweight fallback sync every 8s while tab is visible (handles restrictive Wi-Fi/proxies)
+    const fallbackInterval = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+        refreshLiveTasksAndNotifications(uid);
+      }
+    }, 8000);
+
+    return () => {
+      isCancelled = true;
+      if (debounceTimer) clearTimeout(debounceTimer);
+      if (fullDebounceTimer) clearTimeout(fullDebounceTimer);
+      clearInterval(fallbackInterval);
+      window.removeEventListener('focus', handleVisibilityOrFocus);
+      document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
+      if (realtimeChannel) {
+        supabase.removeChannel(realtimeChannel);
+      }
+    };
+  }, [isLiveSupabase, isAuthenticated, user?.id]);
 
   const refreshXpData = async () => {
     await loadUserData();
