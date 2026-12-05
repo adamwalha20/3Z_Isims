@@ -483,7 +483,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           department:departments(*),
           project:projects(*),
           creator:profiles!tasks_creator_id_fkey(*),
-          task_assignees(user_id, profiles(*))
+          task_assignees(user_id, profiles!task_assignees_user_id_fkey(*))
         `).order('created_at', { ascending: false }),
         supabase.from('member_xp').select('*, profile:profiles(*)').order('total_xp', { ascending: false }),
         supabase.from('xp_rules').select('*').order('points', { ascending: true }),
