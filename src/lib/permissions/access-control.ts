@@ -1,5 +1,6 @@
 import { isSuperAdminEmail, isExecutiveBoard, resolveBaseBureauPosition, type GlobalRole, type BureauPositionKey } from './roles.ts';
 import type { PermissionKey } from './permissions.ts';
+import { expandCustomCapabilities } from './custom-role-permissions.ts';
 
 export interface UserPermissionContext {
   userId?: string | null;
@@ -7,13 +8,14 @@ export interface UserPermissionContext {
   role?: GlobalRole | string | null;
   bureauPositions?: (BureauPositionKey | string)[] | null;
   activeBureauPosition?: BureauPositionKey | string | null;
+  customPermissions?: string[] | null;
   departmentId?: string | null;
   departmentSlug?: string | null;
 }
 
 /**
  * Evaluates whether a user has a specific granular permission key based on their
- * global role, bureau position(s), and super admin privileges.
+ * global role, bureau position(s), custom capabilities, and super admin privileges.
  */
 export function hasPermission(ctx: UserPermissionContext | null | undefined, permission: PermissionKey): boolean {
   if (!ctx) return false;
@@ -22,6 +24,12 @@ export function hasPermission(ctx: UserPermissionContext | null | undefined, per
   const effectiveRole = ctx.role || (isSuperAdminEmail(ctx.email) ? 'admin' : 'member');
   if (effectiveRole === 'admin' && (isSuperAdminEmail(ctx.email) || ctx.role === 'admin')) {
     return true;
+  }
+
+  // 2. Check custom role checkbox permissions if present
+  if (Array.isArray(ctx.customPermissions) && ctx.customPermissions.length > 0) {
+    const expanded = expandCustomCapabilities(ctx.customPermissions);
+    if (expanded.has(permission)) return true;
   }
 
   const role = ctx.role || 'member';

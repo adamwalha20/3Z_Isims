@@ -25,6 +25,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import Modal from '@/components/ui/Modal';
+import { CUSTOM_ROLE_CAPABILITIES, CustomCapabilityKey } from '@/lib/permissions/custom-role-permissions';
 import { isSuperAdminEmail } from '@/lib/constants/auth';
 import { getSafeAvatar } from '@/lib/constants/avatars';
 import { useCurrentMandate } from '@/lib/constants/mandate';
@@ -38,12 +39,20 @@ export default function AdminRolesPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [statusMessage, setStatusMessage] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
 
-  // Add Assistant Role modal state
+  // Add Assistant / Custom Bureau Role modal state
   const [showAddAssistantModal, setShowAddAssistantModal] = useState(false);
+  const [createRoleMode, setCreateRoleMode] = useState<'custom' | 'assistant'>('custom');
   const [assistantParentKey, setAssistantParentKey] = useState('treasurer');
-  const [assistantDisplayName, setAssistantDisplayName] = useState('Assistant Treasurer');
+  const [assistantDisplayName, setAssistantDisplayName] = useState('');
+  const [customRoleDesc, setCustomRoleDesc] = useState('');
+  const [selectedCustomCaps, setSelectedCustomCaps] = useState<CustomCapabilityKey[]>(['tasks', 'events', 'projects']);
   const [assistantMemberId, setAssistantMemberId] = useState('');
   const [isCreatingAssistant, setIsCreatingAssistant] = useState(false);
+
+  // Type-to-confirm role deletion modal state
+  const [deletingRole, setDeletingRole] = useState<{ key: string; name: string } | null>(null);
+  const [deleteConfirmInput, setDeleteConfirmInput] = useState('');
+  const [isDeletingRole, setIsDeletingRole] = useState(false);
 
   const isPresident = (userBureauPositions || []).includes('president') && activeRole !== 'member';
   const isAdminAccess = activeRole === 'admin' && (isAdmin || isSuperAdminEmail(user?.email) || user?.student_id?.toUpperCase().startsWith('ISIMS-ADMIN'));
@@ -104,25 +113,50 @@ export default function AdminRolesPage() {
     }
   };
 
-  const baseBureauRoles = bureauMembers.filter((b) => !b.position_key.startsWith('assistant_'));
+  const baseBureauRoles = bureauMembers.filter(
+    (b) => !b.position_key.startsWith('assistant_') && !b.position_key.startsWith('custom_')
+  );
+
+  const toggleCustomCapability = (capKey: CustomCapabilityKey) => {
+    setSelectedCustomCaps((prev) =>
+      prev.includes(capKey) ? prev.filter((k) => k !== capKey) : [...prev, capKey]
+    );
+  };
 
   const handleCreateAssistantRole = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!assistantParentKey || !assistantDisplayName.trim()) return;
+    if (!assistantDisplayName.trim()) return;
+    if (createRoleMode === 'custom' && selectedCustomCaps.length === 0) {
+      setStatusMessage({ text: 'Please select at least one permission for the custom role.', type: 'error' });
+      return;
+    }
+    if (createRoleMode === 'assistant' && !assistantParentKey) return;
+
     setIsCreatingAssistant(true);
     setStatusMessage(null);
     try {
+      const payload =
+        createRoleMode === 'custom'
+          ? {
+              mode: 'custom',
+              displayName: assistantDisplayName.trim(),
+              description: customRoleDesc.trim() || undefined,
+              customPermissions: selectedCustomCaps,
+            }
+          : {
+              mode: 'assistant',
+              parentPositionKey: assistantParentKey,
+              displayName: assistantDisplayName.trim(),
+            };
+
       const res = await fetch('/api/admin/roles/positions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          parentPositionKey: assistantParentKey,
-          displayName: assistantDisplayName.trim(),
-        }),
+        body: JSON.stringify(payload),
       });
       const data = await res.json();
       if (!res.ok || !data.success) {
-        setStatusMessage({ text: data.error || 'Failed to add assistant role.', type: 'error' });
+        setStatusMessage({ text: data.error || 'Failed to create role.', type: 'error' });
         return;
       }
 
@@ -134,34 +168,47 @@ export default function AdminRolesPage() {
       }
 
       setStatusMessage({
-        text: `Added "${assistantDisplayName.trim()}" — inherits full permissions & cockpit from its parent Bureau role!`,
+        text:
+          createRoleMode === 'custom'
+            ? `Created custom role "${assistantDisplayName.trim()}" with ${selectedCustomCaps.length} selected permission(s)!`
+            : `Added "${assistantDisplayName.trim()}" — inherits full permissions & cockpit from its parent Bureau role!`,
         type: 'success',
       });
       setShowAddAssistantModal(false);
       setAssistantMemberId('');
+      setCustomRoleDesc('');
     } catch (err: any) {
-      setStatusMessage({ text: err?.message || 'Error creating assistant role.', type: 'error' });
+      setStatusMessage({ text: err?.message || 'Error creating role.', type: 'error' });
     } finally {
       setIsCreatingAssistant(false);
     }
   };
 
-  const handleDeleteAssistantRole = async (positionKey: string, positionName: string) => {
-    if (!confirm(`Remove custom assistant role "${positionName}"?`)) return;
+  const handleConfirmDeleteRole = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!deletingRole) return;
+    if (deleteConfirmInput.trim().toLowerCase() !== deletingRole.name.trim().toLowerCase()) return;
+
+    setIsDeletingRole(true);
     setStatusMessage(null);
     try {
-      const res = await fetch(`/api/admin/roles/positions?positionKey=${encodeURIComponent(positionKey)}`, {
-        method: 'DELETE',
-      });
+      const res = await fetch(
+        `/api/admin/roles/positions?positionKey=${encodeURIComponent(deletingRole.key)}&confirmName=${encodeURIComponent(deleteConfirmInput.trim())}`,
+        { method: 'DELETE' }
+      );
       const data = await res.json();
       if (res.ok && data.success) {
         await refreshXpData();
-        setStatusMessage({ text: `Removed assistant role "${positionName}".`, type: 'success' });
+        setStatusMessage({ text: `Deleted bureau role "${deletingRole.name}".`, type: 'success' });
+        setDeletingRole(null);
+        setDeleteConfirmInput('');
       } else {
-        setStatusMessage({ text: data.error || 'Failed to remove assistant role.', type: 'error' });
+        setStatusMessage({ text: data.error || 'Failed to remove role.', type: 'error' });
       }
     } catch (err: any) {
-      setStatusMessage({ text: err?.message || 'Error deleting assistant role.', type: 'error' });
+      setStatusMessage({ text: err?.message || 'Error deleting role.', type: 'error' });
+    } finally {
+      setIsDeletingRole(false);
     }
   };
 
@@ -217,18 +264,17 @@ export default function AdminRolesPage() {
             <button
               type="button"
               onClick={() => {
-                const firstParent = baseBureauRoles[0];
-                if (firstParent) {
-                  setAssistantParentKey(firstParent.position_key);
-                  setAssistantDisplayName(`Assistant ${firstParent.position_name}`);
-                }
+                setCreateRoleMode('custom');
+                setAssistantDisplayName('');
+                setCustomRoleDesc('');
+                setSelectedCustomCaps(['tasks', 'events', 'projects']);
                 setAssistantMemberId('');
                 setShowAddAssistantModal(true);
               }}
               className="px-3.5 py-2 rounded-xl bg-[#0b6b4d] hover:bg-[#08543c] text-white text-xs font-semibold transition-colors flex items-center gap-1.5 shadow-2xs"
             >
               <Plus className="w-3.5 h-3.5" />
-              <span>Add Assistant Role</span>
+              <span>Custom / Assistant Role</span>
             </button>
             {isAdminAccess && (
               <Link
@@ -312,6 +358,11 @@ export default function AdminRolesPage() {
                             Assistant • Full Role Access
                           </span>
                         )}
+                        {bm.position_key.startsWith('custom_') && (
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-purple-700 bg-purple-50 px-2 py-0.5 rounded-md border border-purple-200">
+                            Custom Role
+                          </span>
+                        )}
                       </div>
                       <div className="flex items-center gap-1 shrink-0">
                         <button
@@ -324,11 +375,14 @@ export default function AdminRolesPage() {
                           <Edit3 className="w-3.5 h-3.5" />
                           <span>{isVacant ? 'Assign Officer' : 'Reassign'}</span>
                         </button>
-                        {bm.position_key.startsWith('assistant_') && (
+                        {bm.position_key !== 'president' && (
                           <button
                             type="button"
-                            onClick={() => handleDeleteAssistantRole(bm.position_key, bm.position_name)}
-                            title="Remove assistant role"
+                            onClick={() => {
+                              setDeletingRole({ key: bm.position_key, name: bm.position_name });
+                              setDeleteConfirmInput('');
+                            }}
+                            title="Delete bureau role"
                             className="p-1 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-md transition-colors"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
@@ -338,6 +392,22 @@ export default function AdminRolesPage() {
                     </div>
 
                     <h3 className="font-semibold text-sm text-slate-900 mt-2">{bm.position_name}</h3>
+
+                    {bm.custom_permissions && bm.custom_permissions.length > 0 && (
+                      <div className="flex flex-wrap gap-1 mt-1.5">
+                        {bm.custom_permissions.map((cap) => {
+                          const label = CUSTOM_ROLE_CAPABILITIES.find((c) => c.key === cap)?.label || cap;
+                          return (
+                            <span
+                              key={cap}
+                              className="px-1.5 py-0.5 rounded-md bg-purple-50/70 text-purple-800 border border-purple-200/70 text-[10px] font-semibold"
+                            >
+                              {label}
+                            </span>
+                          );
+                        })}
+                      </div>
+                    )}
 
                     {isEditing ? (
                       <div className="mt-2.5 flex flex-col gap-2 p-3 bg-slate-50 rounded-lg border border-slate-200 animate-in fade-in">
@@ -572,14 +642,14 @@ export default function AdminRolesPage() {
           </div>
         )}
 
-        {/* Modal: Add Assistant Bureau Role */}
+        {/* Modal: Custom Role Builder / Assistant Bureau Role */}
         <Modal
           isOpen={showAddAssistantModal}
           onClose={() => setShowAddAssistantModal(false)}
-          maxWidth="md"
+          maxWidth="lg"
           icon={<Plus className="w-4 h-4" />}
-          title="Add Bureau Assistant Role"
-          subtitle="Assistants inherit the exact same cockpit & permissions as their lead officer"
+          title="Create Bureau Role"
+          subtitle="Build a custom role with tailored permissions or add an Assistant to an existing Bureau role"
           footer={
             <>
               <button
@@ -592,48 +662,166 @@ export default function AdminRolesPage() {
               <button
                 type="submit"
                 form="add-assistant-role-form"
-                disabled={isCreatingAssistant || !assistantDisplayName.trim()}
+                disabled={
+                  isCreatingAssistant ||
+                  !assistantDisplayName.trim() ||
+                  (createRoleMode === 'custom' && selectedCustomCaps.length === 0)
+                }
                 className="px-4 py-2 rounded-xl bg-[#0b6b4d] hover:bg-[#08543c] text-white text-xs font-semibold disabled:opacity-50"
               >
-                {isCreatingAssistant ? 'Creating...' : 'Create Assistant Role'}
+                {isCreatingAssistant
+                  ? 'Creating...'
+                  : createRoleMode === 'custom'
+                  ? 'Create Custom Role'
+                  : 'Create Assistant Role'}
               </button>
             </>
           }
         >
           <form id="add-assistant-role-form" onSubmit={handleCreateAssistantRole} className="flex flex-col gap-3.5">
-            <div>
-              <label className="text-xs font-semibold text-slate-700">Parent Bureau Role *</label>
-              <select
-                value={assistantParentKey}
-                onChange={(e) => {
-                  const key = e.target.value;
-                  setAssistantParentKey(key);
-                  const found = baseBureauRoles.find((b) => b.position_key === key);
-                  if (found) {
-                    setAssistantDisplayName(`Assistant ${found.position_name}`);
+            {/* Mode Switcher */}
+            <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-slate-100">
+              <button
+                type="button"
+                onClick={() => {
+                  setCreateRoleMode('custom');
+                  if (assistantDisplayName.startsWith('Assistant ')) setAssistantDisplayName('');
+                }}
+                className={`py-2 px-3 rounded-lg text-xs font-bold transition-all ${
+                  createRoleMode === 'custom'
+                    ? 'bg-white text-slate-900 shadow-2xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                Custom Role (Checkboxes)
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setCreateRoleMode('assistant');
+                  const firstParent = baseBureauRoles.find((b) => b.position_key === assistantParentKey) || baseBureauRoles[0];
+                  if (firstParent) {
+                    setAssistantParentKey(firstParent.position_key);
+                    setAssistantDisplayName(`Assistant ${firstParent.position_name}`);
                   }
                 }}
-                className="w-full mt-1.5 px-3 py-2.5 text-xs rounded-xl border border-slate-200 bg-white focus:outline-none focus:border-[#0b6b4d]"
+                className={`py-2 px-3 rounded-lg text-xs font-bold transition-all ${
+                  createRoleMode === 'assistant'
+                    ? 'bg-white text-slate-900 shadow-2xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
               >
-                {baseBureauRoles.map((b) => (
-                  <option key={b.position_key} value={b.position_key}>
-                    {b.position_name}
-                  </option>
-                ))}
-              </select>
+                Assistant of Existing Role
+              </button>
             </div>
 
+            {createRoleMode === 'assistant' && (
+              <div>
+                <label className="text-xs font-semibold text-slate-700">Parent Bureau Role *</label>
+                <select
+                  value={assistantParentKey}
+                  onChange={(e) => {
+                    const key = e.target.value;
+                    setAssistantParentKey(key);
+                    const found = baseBureauRoles.find((b) => b.position_key === key);
+                    if (found) {
+                      setAssistantDisplayName(`Assistant ${found.position_name}`);
+                    }
+                  }}
+                  className="w-full mt-1.5 px-3 py-2.5 text-xs rounded-xl border border-slate-200 bg-white focus:outline-none focus:border-[#0b6b4d]"
+                >
+                  {baseBureauRoles.map((b) => (
+                    <option key={b.position_key} value={b.position_key}>
+                      {b.position_name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
             <div>
-              <label className="text-xs font-semibold text-slate-700">Assistant Role Title *</label>
+              <label className="text-xs font-semibold text-slate-700">Role Title *</label>
               <input
                 type="text"
                 required
                 value={assistantDisplayName}
                 onChange={(e) => setAssistantDisplayName(e.target.value)}
-                placeholder="e.g. Assistant Treasurer"
+                placeholder={
+                  createRoleMode === 'custom'
+                    ? "e.g. ENET'Com Coordinator, ENET'Com Ambassador, Tech Lead"
+                    : 'e.g. Assistant Treasurer'
+                }
                 className="w-full mt-1.5 px-3.5 py-2.5 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-[#0b6b4d]"
               />
             </div>
+
+            {createRoleMode === 'custom' && (
+              <>
+                <div>
+                  <label className="text-xs font-semibold text-slate-700">Short Description (Optional)</label>
+                  <input
+                    type="text"
+                    value={customRoleDesc}
+                    onChange={(e) => setCustomRoleDesc(e.target.value)}
+                    placeholder="e.g. Coordinates ENET'Com students & joint Technopole events"
+                    className="w-full mt-1.5 px-3.5 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-[#0b6b4d]"
+                  />
+                </div>
+
+                <div className="flex flex-col gap-2">
+                  <div className="flex items-center justify-between">
+                    <label className="text-xs font-semibold text-slate-700">
+                      Permissions ({selectedCustomCaps.length} selected) *
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setSelectedCustomCaps(
+                          selectedCustomCaps.length === CUSTOM_ROLE_CAPABILITIES.length
+                            ? []
+                            : CUSTOM_ROLE_CAPABILITIES.map((c) => c.key)
+                        )
+                      }
+                      className="text-[11px] font-semibold text-[#0b6b4d] hover:underline"
+                    >
+                      {selectedCustomCaps.length === CUSTOM_ROLE_CAPABILITIES.length ? 'Clear all' : 'Select all'}
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-52 overflow-y-auto pr-0.5">
+                    {CUSTOM_ROLE_CAPABILITIES.map((cap) => {
+                      const checked = selectedCustomCaps.includes(cap.key);
+                      return (
+                        <button
+                          key={cap.key}
+                          type="button"
+                          onClick={() => toggleCustomCapability(cap.key)}
+                          className={`text-left p-2.5 rounded-xl border transition-all flex items-start gap-2.5 ${
+                            checked
+                              ? 'bg-emerald-50/80 border-[#0b6b4d] ring-1 ring-[#0b6b4d]/20'
+                              : 'bg-white border-slate-200 hover:bg-slate-50'
+                          }`}
+                        >
+                          <div
+                            className={`w-4 h-4 rounded mt-0.5 flex items-center justify-center shrink-0 border ${
+                              checked
+                                ? 'bg-[#0b6b4d] border-[#0b6b4d] text-white'
+                                : 'border-slate-300 bg-white'
+                            }`}
+                          >
+                            {checked && <Check className="w-3 h-3" />}
+                          </div>
+                          <div className="min-w-0">
+                            <div className="text-xs font-bold text-slate-900 leading-tight">{cap.label}</div>
+                            <div className="text-[10.5px] text-slate-500 leading-snug mt-0.5">{cap.desc}</div>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </>
+            )}
 
             <div>
               <label className="text-xs font-semibold text-slate-700">Assign Member Now (Optional)</label>
@@ -651,10 +839,74 @@ export default function AdminRolesPage() {
               </select>
             </div>
 
-            <div className="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200/80 text-[11px] text-emerald-900 leading-relaxed">
-              This assistant will automatically receive the <strong>Bureau</strong> system role and the exact same cockpit tools and permissions as the selected lead officer.
-            </div>
+            {createRoleMode === 'assistant' && (
+              <div className="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200/80 text-[11px] text-emerald-900 leading-relaxed">
+                This assistant will automatically receive the <strong>Bureau</strong> system role and the exact same cockpit tools and permissions as the selected lead officer.
+              </div>
+            )}
           </form>
+        </Modal>
+
+        {/* Modal: Type-to-Confirm Bureau Role Deletion */}
+        <Modal
+          isOpen={Boolean(deletingRole)}
+          onClose={() => {
+            setDeletingRole(null);
+            setDeleteConfirmInput('');
+          }}
+          maxWidth="md"
+          icon={<Trash2 className="w-4 h-4 text-rose-600" />}
+          title="Delete Bureau Role"
+          subtitle="High-impact action — exact role name confirmation required"
+          footer={
+            <>
+              <button
+                type="button"
+                onClick={() => {
+                  setDeletingRole(null);
+                  setDeleteConfirmInput('');
+                }}
+                className="px-4 py-2 rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 text-xs font-medium"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                form="delete-bureau-role-form"
+                disabled={
+                  isDeletingRole ||
+                  !deletingRole ||
+                  deleteConfirmInput.trim().toLowerCase() !== deletingRole.name.trim().toLowerCase()
+                }
+                className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold disabled:opacity-40 transition-colors"
+              >
+                {isDeletingRole ? 'Deleting...' : 'Permanently Delete Role'}
+              </button>
+            </>
+          }
+        >
+          {deletingRole && (
+            <form id="delete-bureau-role-form" onSubmit={handleConfirmDeleteRole} className="flex flex-col gap-3.5">
+              <div className="p-3.5 rounded-xl bg-rose-50/80 border border-rose-200 text-rose-900 text-xs leading-relaxed">
+                Deleting <strong className="font-extrabold">{deletingRole.name}</strong> will permanently remove this Bureau position and unassign any officer currently holding it.
+              </div>
+
+              <div>
+                <label className="text-xs font-semibold text-slate-700 block">
+                  Type <span className="font-mono font-bold text-rose-700 bg-rose-50 px-1.5 py-0.5 rounded border border-rose-200">{deletingRole.name}</span> to confirm:
+                </label>
+                <input
+                  type="text"
+                  autoFocus
+                  required
+                  value={deleteConfirmInput}
+                  onChange={(e) => setDeleteConfirmInput(e.target.value)}
+                  placeholder={deletingRole.name}
+                  className="w-full mt-1.5 px-3.5 py-2.5 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500"
+                />
+              </div>
+            </form>
+          )}
         </Modal>
       </div>
     </AppShell>

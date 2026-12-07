@@ -41,11 +41,17 @@ export async function POST(req: NextRequest) {
     }
 
     const body = await req.json();
-    const { parentPositionKey, displayName, description } = body || {};
+    const {
+      mode = 'assistant',
+      parentPositionKey,
+      displayName,
+      description,
+      customPermissions,
+    } = body || {};
 
-    if (!parentPositionKey || !displayName?.trim()) {
+    if (!displayName?.trim()) {
       return NextResponse.json(
-        { success: false, error: 'Parent bureau role and assistant title are required.' },
+        { success: false, error: 'Role title is required.' },
         { status: 400 }
       );
     }
@@ -59,6 +65,72 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    const { data: existingPositions } = await db
+      .from('bureau_positions')
+      .select('key, order_index')
+      .order('order_index', { ascending: false });
+
+    const existingKeys = new Set((existingPositions || []).map((p: any) => p.key));
+    const maxOrder = existingPositions?.[0]?.order_index || 13;
+
+    if (mode === 'custom') {
+      const cleanPerms = Array.isArray(customPermissions)
+        ? customPermissions.filter((p): p is string => typeof p === 'string' && p.trim().length > 0)
+        : [];
+      if (cleanPerms.length === 0) {
+        return NextResponse.json(
+          { success: false, error: 'Please select at least one permission for this custom role.' },
+          { status: 400 }
+        );
+      }
+
+      const baseSlug = displayName
+        .trim()
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^a-z0-9]+/g, '_')
+        .replace(/^_+|_+$/g, '')
+        .slice(0, 32) || 'role';
+
+      let newKey = `custom_${baseSlug}`;
+      let counter = 2;
+      while (existingKeys.has(newKey)) {
+        newKey = `custom_${baseSlug}_${counter}`;
+        counter++;
+      }
+
+      const { data: created, error: insertErr } = await db
+        .from('bureau_positions')
+        .insert({
+          key: newKey,
+          display_name: displayName.trim(),
+          description:
+            description?.trim() ||
+            `Custom Bureau role with tailored permissions (${cleanPerms.join(', ')}).`,
+          parent_position_key: null,
+          is_custom: true,
+          custom_permissions: cleanPerms,
+          order_index: maxOrder + 1,
+        })
+        .select()
+        .single();
+
+      if (insertErr) {
+        return NextResponse.json({ success: false, error: insertErr.message }, { status: 500 });
+      }
+
+      return NextResponse.json({ success: true, position: created });
+    }
+
+    // Default mode: 'assistant'
+    if (!parentPositionKey) {
+      return NextResponse.json(
+        { success: false, error: 'Parent bureau role is required for an assistant role.' },
+        { status: 400 }
+      );
+    }
+
     // Verify parent position exists
     const { data: parentPos } = await db
       .from('bureau_positions')
@@ -69,15 +141,6 @@ export async function POST(req: NextRequest) {
     if (!parentPos) {
       return NextResponse.json({ success: false, error: 'Parent bureau role not found.' }, { status: 404 });
     }
-
-    // Generate unique snake_case key: assistant_<parentKey>, assistant_<parentKey>_2, etc.
-    const { data: existingPositions } = await db
-      .from('bureau_positions')
-      .select('key, order_index')
-      .order('order_index', { ascending: false });
-
-    const existingKeys = new Set((existingPositions || []).map((p: any) => p.key));
-    const maxOrder = existingPositions?.[0]?.order_index || 13;
 
     let newKey = `assistant_${parentPositionKey}`;
     let counter = 2;
@@ -95,6 +158,8 @@ export async function POST(req: NextRequest) {
           description?.trim() ||
           `Assistant to ${parentPos.display_name} — inherits full role workspace and permissions.`,
         parent_position_key: parentPositionKey,
+        is_custom: true,
+        custom_permissions: null,
         order_index: maxOrder + 1,
       })
       .select()
@@ -129,9 +194,15 @@ export async function DELETE(req: NextRequest) {
 
     const { searchParams } = new URL(req.url);
     const positionKey = searchParams.get('positionKey');
-    if (!positionKey || !positionKey.startsWith('assistant_')) {
+    const confirmName = searchParams.get('confirmName') || '';
+
+    if (!positionKey) {
+      return NextResponse.json({ success: false, error: 'Position key is required.' }, { status: 400 });
+    }
+
+    if (positionKey === 'president') {
       return NextResponse.json(
-        { success: false, error: 'Only custom assistant bureau positions can be deleted.' },
+        { success: false, error: 'The Club President position is protected and cannot be deleted.' },
         { status: 400 }
       );
     }
@@ -145,10 +216,30 @@ export async function DELETE(req: NextRequest) {
       }
     }
 
+    const { data: existingPos } = await db
+      .from('bureau_positions')
+      .select('id, key, display_name')
+      .eq('key', positionKey)
+      .maybeSingle();
+
+    if (!existingPos) {
+      return NextResponse.json({ success: false, error: 'Bureau role not found.' }, { status: 404 });
+    }
+
+    if (confirmName.trim().toLowerCase() !== String(existingPos.display_name || '').trim().toLowerCase()) {
+      return NextResponse.json(
+        { success: false, error: `Confirmation mismatch. Please type "${existingPos.display_name}" exactly.` },
+        { status: 400 }
+      );
+    }
+
+    // Unassign any officers holding this position before deleting it
+    await db.from('user_bureau_positions').delete().eq('position_id', existingPos.id);
+
     const { error } = await db
       .from('bureau_positions')
       .delete()
-      .eq('key', positionKey);
+      .eq('id', existingPos.id);
 
     if (error) {
       return NextResponse.json({ success: false, error: error.message }, { status: 500 });
