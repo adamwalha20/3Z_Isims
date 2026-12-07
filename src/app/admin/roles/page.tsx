@@ -21,19 +21,29 @@ import {
   UserPlus,
   Briefcase,
   GraduationCap,
+  Plus,
+  Trash2,
 } from 'lucide-react';
+import Modal from '@/components/ui/Modal';
 import { isSuperAdminEmail } from '@/lib/constants/auth';
 import { getSafeAvatar } from '@/lib/constants/avatars';
 import { useCurrentMandate } from '@/lib/constants/mandate';
 
 export default function AdminRolesPage() {
-  const { user, bureauMembers, assignBureauPosition, setUserRole, members, approveMembership, isAdmin, activeRole, userBureauPositions } = useAuth();
+  const { user, bureauMembers, assignBureauPosition, setUserRole, members, approveMembership, isAdmin, activeRole, userBureauPositions, refreshXpData } = useAuth();
   const currentMandate = useCurrentMandate();
   const [activeTab, setActiveTab] = useState<'bureau' | 'users'>('bureau');
   const [editingKey, setEditingKey] = useState<string | null>(null);
   const [selectedUserId, setSelectedUserId] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [statusMessage, setStatusMessage] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
+
+  // Add Assistant Role modal state
+  const [showAddAssistantModal, setShowAddAssistantModal] = useState(false);
+  const [assistantParentKey, setAssistantParentKey] = useState('treasurer');
+  const [assistantDisplayName, setAssistantDisplayName] = useState('Assistant Treasurer');
+  const [assistantMemberId, setAssistantMemberId] = useState('');
+  const [isCreatingAssistant, setIsCreatingAssistant] = useState(false);
 
   const isPresident = (userBureauPositions || []).includes('president') && activeRole !== 'member';
   const isAdminAccess = activeRole === 'admin' && (isAdmin || isSuperAdminEmail(user?.email) || user?.student_id?.toUpperCase().startsWith('ISIMS-ADMIN'));
@@ -94,6 +104,67 @@ export default function AdminRolesPage() {
     }
   };
 
+  const baseBureauRoles = bureauMembers.filter((b) => !b.position_key.startsWith('assistant_'));
+
+  const handleCreateAssistantRole = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!assistantParentKey || !assistantDisplayName.trim()) return;
+    setIsCreatingAssistant(true);
+    setStatusMessage(null);
+    try {
+      const res = await fetch('/api/admin/roles/positions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          parentPositionKey: assistantParentKey,
+          displayName: assistantDisplayName.trim(),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        setStatusMessage({ text: data.error || 'Failed to add assistant role.', type: 'error' });
+        return;
+      }
+
+      if (assistantMemberId && data.position?.key) {
+        const target = members.find((m) => m.id === assistantMemberId);
+        await assignBureauPosition(data.position.key, assistantMemberId, target?.full_name);
+      } else {
+        await refreshXpData();
+      }
+
+      setStatusMessage({
+        text: `Added "${assistantDisplayName.trim()}" — inherits full permissions & cockpit from its parent Bureau role!`,
+        type: 'success',
+      });
+      setShowAddAssistantModal(false);
+      setAssistantMemberId('');
+    } catch (err: any) {
+      setStatusMessage({ text: err?.message || 'Error creating assistant role.', type: 'error' });
+    } finally {
+      setIsCreatingAssistant(false);
+    }
+  };
+
+  const handleDeleteAssistantRole = async (positionKey: string, positionName: string) => {
+    if (!confirm(`Remove custom assistant role "${positionName}"?`)) return;
+    setStatusMessage(null);
+    try {
+      const res = await fetch(`/api/admin/roles/positions?positionKey=${encodeURIComponent(positionKey)}`, {
+        method: 'DELETE',
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        await refreshXpData();
+        setStatusMessage({ text: `Removed assistant role "${positionName}".`, type: 'success' });
+      } else {
+        setStatusMessage({ text: data.error || 'Failed to remove assistant role.', type: 'error' });
+      }
+    } catch (err: any) {
+      setStatusMessage({ text: err?.message || 'Error deleting assistant role.', type: 'error' });
+    }
+  };
+
   const handleApproveMember = async (userId: string, userName: string) => {
     setStatusMessage(null);
     const res = await approveMembership(userId);
@@ -138,17 +209,37 @@ export default function AdminRolesPage() {
               Bureau Mandates & Member Roles
             </h1>
             <p className="text-xs text-slate-500">
-              Assign students to the 12 bureau positions and manage workspace permissions.
+              Assign students to official bureau positions, add Bureau Assistants, and manage workspace permissions.
             </p>
           </div>
 
-          <Link
-            href="/admin/audit-logs"
-            className="px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition-colors flex items-center gap-1.5 border border-slate-200 self-start md:self-center shadow-2xs"
-          >
-            <ShieldAlert className="w-3.5 h-3.5 text-amber-600" />
-            <span>Audit Logs & Undo</span>
-          </Link>
+          <div className="flex items-center gap-2 self-start md:self-center flex-wrap">
+            <button
+              type="button"
+              onClick={() => {
+                const firstParent = baseBureauRoles[0];
+                if (firstParent) {
+                  setAssistantParentKey(firstParent.position_key);
+                  setAssistantDisplayName(`Assistant ${firstParent.position_name}`);
+                }
+                setAssistantMemberId('');
+                setShowAddAssistantModal(true);
+              }}
+              className="px-3.5 py-2 rounded-xl bg-[#0b6b4d] hover:bg-[#08543c] text-white text-xs font-semibold transition-colors flex items-center gap-1.5 shadow-2xs"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>Add Assistant Role</span>
+            </button>
+            {isAdminAccess && (
+              <Link
+                href="/admin/audit-logs"
+                className="px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition-colors flex items-center gap-1.5 border border-slate-200 shadow-2xs"
+              >
+                <ShieldAlert className="w-3.5 h-3.5 text-amber-600" />
+                <span>Audit Logs & Undo</span>
+              </Link>
+            )}
+          </div>
         </div>
 
         {/* Status Toast */}
@@ -211,20 +302,39 @@ export default function AdminRolesPage() {
                   className="p-4 bg-white rounded-xl border border-slate-200 shadow-xs flex flex-col justify-between gap-3 transition-colors hover:border-slate-300"
                 >
                   <div>
-                    <div className="flex items-center justify-between">
-                      <span className="text-[10px] font-semibold uppercase tracking-wider text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
-                        {bm.department}
-                      </span>
-                      <button
-                        onClick={() => {
-                          setEditingKey(isEditing ? null : bm.position_key);
-                          setSelectedUserId('');
-                        }}
-                        className="px-2 py-1 text-xs font-semibold text-emerald-700 hover:bg-emerald-50 rounded-md flex items-center gap-1 transition-colors"
-                      >
-                        <Edit3 className="w-3.5 h-3.5" />
-                        <span>{isVacant ? 'Assign Officer' : 'Reassign'}</span>
-                      </button>
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="text-[10px] font-semibold uppercase tracking-wider text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
+                          {bm.department}
+                        </span>
+                        {bm.position_key.startsWith('assistant_') && (
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-md border border-indigo-200">
+                            Assistant • Full Role Access
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          onClick={() => {
+                            setEditingKey(isEditing ? null : bm.position_key);
+                            setSelectedUserId('');
+                          }}
+                          className="px-2 py-1 text-xs font-semibold text-emerald-700 hover:bg-emerald-50 rounded-md flex items-center gap-1 transition-colors"
+                        >
+                          <Edit3 className="w-3.5 h-3.5" />
+                          <span>{isVacant ? 'Assign Officer' : 'Reassign'}</span>
+                        </button>
+                        {bm.position_key.startsWith('assistant_') && (
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteAssistantRole(bm.position_key, bm.position_name)}
+                            title="Remove assistant role"
+                            className="p-1 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-md transition-colors"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
                     </div>
 
                     <h3 className="font-semibold text-sm text-slate-900 mt-2">{bm.position_name}</h3>
@@ -436,16 +546,18 @@ export default function AdminRolesPage() {
                         Bureau
                       </button>
 
-                      <button
-                        onClick={() => handleChangeUserRole(member.id, 'admin', member.full_name)}
-                        className={`px-2.5 py-1 text-xs rounded-lg font-medium transition-colors ${
-                          currentRole === 'admin'
-                            ? 'bg-rose-700 text-white shadow-xs font-semibold'
-                            : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
-                        }`}
-                      >
-                        Admin
-                      </button>
+                      {isAdminAccess && (
+                        <button
+                          onClick={() => handleChangeUserRole(member.id, 'admin', member.full_name)}
+                          className={`px-2.5 py-1 text-xs rounded-lg font-medium transition-colors ${
+                            currentRole === 'admin'
+                              ? 'bg-rose-700 text-white shadow-xs font-semibold'
+                              : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
+                          }`}
+                        >
+                          Admin
+                        </button>
+                      )}
                     </div>
                   </div>
                 );
@@ -459,6 +571,91 @@ export default function AdminRolesPage() {
             </div>
           </div>
         )}
+
+        {/* Modal: Add Assistant Bureau Role */}
+        <Modal
+          isOpen={showAddAssistantModal}
+          onClose={() => setShowAddAssistantModal(false)}
+          maxWidth="md"
+          icon={<Plus className="w-4 h-4" />}
+          title="Add Bureau Assistant Role"
+          subtitle="Assistants inherit the exact same cockpit & permissions as their lead officer"
+          footer={
+            <>
+              <button
+                type="button"
+                onClick={() => setShowAddAssistantModal(false)}
+                className="px-4 py-2 rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 text-xs font-medium"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                form="add-assistant-role-form"
+                disabled={isCreatingAssistant || !assistantDisplayName.trim()}
+                className="px-4 py-2 rounded-xl bg-[#0b6b4d] hover:bg-[#08543c] text-white text-xs font-semibold disabled:opacity-50"
+              >
+                {isCreatingAssistant ? 'Creating...' : 'Create Assistant Role'}
+              </button>
+            </>
+          }
+        >
+          <form id="add-assistant-role-form" onSubmit={handleCreateAssistantRole} className="flex flex-col gap-3.5">
+            <div>
+              <label className="text-xs font-semibold text-slate-700">Parent Bureau Role *</label>
+              <select
+                value={assistantParentKey}
+                onChange={(e) => {
+                  const key = e.target.value;
+                  setAssistantParentKey(key);
+                  const found = baseBureauRoles.find((b) => b.position_key === key);
+                  if (found) {
+                    setAssistantDisplayName(`Assistant ${found.position_name}`);
+                  }
+                }}
+                className="w-full mt-1.5 px-3 py-2.5 text-xs rounded-xl border border-slate-200 bg-white focus:outline-none focus:border-[#0b6b4d]"
+              >
+                {baseBureauRoles.map((b) => (
+                  <option key={b.position_key} value={b.position_key}>
+                    {b.position_name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="text-xs font-semibold text-slate-700">Assistant Role Title *</label>
+              <input
+                type="text"
+                required
+                value={assistantDisplayName}
+                onChange={(e) => setAssistantDisplayName(e.target.value)}
+                placeholder="e.g. Assistant Treasurer"
+                className="w-full mt-1.5 px-3.5 py-2.5 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-[#0b6b4d]"
+              />
+            </div>
+
+            <div>
+              <label className="text-xs font-semibold text-slate-700">Assign Member Now (Optional)</label>
+              <select
+                value={assistantMemberId}
+                onChange={(e) => setAssistantMemberId(e.target.value)}
+                className="w-full mt-1.5 px-3 py-2.5 text-xs rounded-xl border border-slate-200 bg-white focus:outline-none focus:border-[#0b6b4d]"
+              >
+                <option value="">-- Leave vacant for now --</option>
+                {members.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.full_name} ({m.student_id || 'ID Pending'})
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200/80 text-[11px] text-emerald-900 leading-relaxed">
+              This assistant will automatically receive the <strong>Bureau</strong> system role and the exact same cockpit tools and permissions as the selected lead officer.
+            </div>
+          </form>
+        </Modal>
       </div>
     </AppShell>
   );

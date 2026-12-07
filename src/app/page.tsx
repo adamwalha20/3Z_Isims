@@ -24,6 +24,7 @@ import {
   Calendar,
 } from 'lucide-react';
 import { canUserVerifyTask, canUserViewTask, isAssignedToUser } from '@/lib/permissions/task-workflow';
+import { resolveBaseBureauPosition } from '@/lib/permissions/roles';
 import MemberQRCard from '@/components/attendance/MemberQRCard';
 import CreateSessionModal from '@/components/attendance/CreateSessionModal';
 import Modal from '@/components/ui/Modal';
@@ -162,15 +163,11 @@ export default function DashboardPage() {
     return set;
   }, [bureauMembers, members]);
 
-  // Filter tasks strictly by what this user is authorized to see
+  // Filter "My Tasks" strictly to tasks actually assigned to this user (never tasks they launched for others)
   const memberTasks = tasks.filter((tk) => {
     const canSee = canUserViewTask(tk, user?.id, activeRole, isAdmin, userBureauPositions || [], bureauUserIds);
     if (!canSee) return false;
-    const matchesUser =
-      activeRole === 'admin'
-        ? true
-        : isAssignedToUser(tk, user?.id, activeRole, bureauUserIds) || tk.creator_id === user?.id;
-    if (!matchesUser) return false;
+    if (!isAssignedToUser(tk, user?.id, activeRole, bureauUserIds)) return false;
     if (taskFilter === 'all') return true;
     return tk.status === taskFilter;
   });
@@ -211,7 +208,8 @@ export default function DashboardPage() {
     activeBureauPosition !== 'all' ? activeBureauPosition : userBureauPositions[0] || 'vice_president';
 
   const renderBureauCockpit = (pos: string) => {
-    switch (pos) {
+    const basePos = resolveBaseBureauPosition(pos);
+    switch (basePos) {
       case 'president':
         return <PresidentCockpit />;
       case 'treasurer':
@@ -233,6 +231,7 @@ export default function DashboardPage() {
       case 'communication_engagement_manager':
         return <CommsEngagementCockpit />;
       case 'partnerships_sponsorship_manager':
+      case 'coordinatrice_du_sud':
         return <PartnershipsCockpit />;
       case 'vice_president':
       default:
@@ -507,13 +506,13 @@ export default function DashboardPage() {
                   <Calendar className="w-3.5 h-3.5" />
                   <span>New Session</span>
                 </button>
-                <button
-                  onClick={() => setShowNewTaskModal(true)}
+                <Link
+                  href="/tasks"
                   className="px-3 py-1.5 rounded-xl bg-[#0b6b4d] hover:bg-[#08543c] text-white text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-2xs"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   <span>New task</span>
-                </button>
+                </Link>
               </div>
             </div>
 
@@ -537,13 +536,13 @@ export default function DashboardPage() {
                   <Calendar className="w-3.5 h-3.5" />
                   <span>New Session</span>
                 </button>
-                <button
-                  onClick={() => setShowNewTaskModal(true)}
+                <Link
+                  href="/tasks"
                   className="px-3 py-1.5 rounded-xl bg-[#0b6b4d] hover:bg-[#08543c] text-white text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-2xs"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   <span>Assign task</span>
-                </button>
+                </Link>
               </div>
             </div>
 

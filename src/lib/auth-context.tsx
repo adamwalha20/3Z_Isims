@@ -450,7 +450,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         supabase.from('club_memberships').select('*'),
         supabase.from('user_roles').select('user_id, roles(key, display_name)'),
         supabase.from('bureau_positions').select(`
-          id, key, display_name, description, order_index,
+          id, key, display_name, description, order_index, parent_position_key,
           user_bureau_positions (
             user_id,
             profiles!user_bureau_positions_user_id_fkey ( id, full_name, email, avatar_path, student_id )
@@ -575,6 +575,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           return {
             position_key: bp.key,
             position_name: bp.display_name,
+            parent_position_key: bp.parent_position_key || null,
+            description: bp.description || null,
             user_id: assignedProfile?.id || assignment?.user_id || null,
             member_name: assignedProfile?.full_name || 'Unassigned',
             avatar: getSafeAvatar(assignedProfile?.avatar_path),

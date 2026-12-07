@@ -22,10 +22,12 @@ export function isAssignedToUser(
   bureauUserIds?: Set<string>
 ): boolean {
   if (!userId) return false;
+  // A user who launched a dynamic task (All Members / Entire Bureau) is its supervisor/reviewer, NOT an assignee
   if (task.target_audience === 'all_members') {
-    return true;
+    return task.creator_id !== userId;
   }
   if (task.target_audience === 'all_bureau') {
+    if (task.creator_id === userId) return false;
     return activeRole === 'bureau' || Boolean(bureauUserIds?.has(userId));
   }
   return Boolean(task.assignees?.some((a) => a.id === userId));
@@ -84,11 +86,12 @@ export function canUserVerifyTask(
 export function canUserSubmitTask(
   task: Task,
   userId: string | undefined,
-  isAdmin: boolean,
+  _isAdmin: boolean,
   activeRole?: string,
   bureauUserIds?: Set<string>
 ): boolean {
   if (!userId) return false;
   if (task.status !== 'todo' && task.status !== 'in_progress') return false;
-  return isAssignedToUser(task, userId, activeRole, bureauUserIds) || isAdmin;
+  // Only actual assignees can start/submit a task (creators supervise & verify, never self-submit)
+  return isAssignedToUser(task, userId, activeRole, bureauUserIds);
 }

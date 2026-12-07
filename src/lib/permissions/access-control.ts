@@ -1,4 +1,4 @@
-import { isSuperAdminEmail, isExecutiveBoard, type GlobalRole, type BureauPositionKey } from './roles.ts';
+import { isSuperAdminEmail, isExecutiveBoard, resolveBaseBureauPosition, type GlobalRole, type BureauPositionKey } from './roles.ts';
 import type { PermissionKey } from './permissions.ts';
 
 export interface UserPermissionContext {
@@ -26,18 +26,23 @@ export function hasPermission(ctx: UserPermissionContext | null | undefined, per
 
   const role = ctx.role || 'member';
   const positions = new Set<string>();
-  if (ctx.activeBureauPosition) positions.add(ctx.activeBureauPosition.toLowerCase());
-  (ctx.bureauPositions || []).forEach((p) => {
-    if (p) positions.add(p.toLowerCase());
-  });
+  const addPositionWithInheritance = (raw?: string | null) => {
+    if (!raw) return;
+    const lower = raw.toLowerCase().trim();
+    positions.add(lower);
+    const base = resolveBaseBureauPosition(lower);
+    if (base) positions.add(base);
+  };
+  addPositionWithInheritance(ctx.activeBureauPosition);
+  (ctx.bureauPositions || []).forEach(addPositionWithInheritance);
 
   const isPres = positions.has('president');
   const isVP = positions.has('vice_president');
   const isSecGen = positions.has('secretary_general') || positions.has('secretary');
   const isTreas = positions.has('treasurer');
   const isHR = positions.has('hr_manager');
-  const isEventsManager = positions.has('events_manager');
-  const isPartnerships = positions.has('partnerships_sponsorship_manager');
+  const isEventsManager = positions.has('events_manager') || positions.has('coordinatrice_du_sud');
+  const isPartnerships = positions.has('partnerships_sponsorship_manager') || positions.has('coordinatrice_du_sud');
   const isProjectManager = positions.has('project_manager');
   const isSustainableManager = positions.has('sustainable_campus_manager');
   const isBureau = role === 'bureau' || positions.size > 0;

@@ -32,7 +32,10 @@ export function isSuperAdminEmail(email?: string | null): boolean {
 
 export function isScannerAuthorizedPosition(positionKey?: string | null): boolean {
   if (!positionKey) return false;
-  const norm = positionKey.toLowerCase().trim();
+  let norm = positionKey.toLowerCase().trim();
+  if (norm.startsWith('assistant_')) {
+    norm = norm.slice('assistant_'.length).replace(/_\d+$/, '');
+  }
   return (
     ALLOWED_SCANNER_POSITIONS.some((p) => p === norm) ||
     norm.includes('secretary') ||

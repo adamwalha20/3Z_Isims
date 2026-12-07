@@ -411,12 +411,12 @@ export default function TasksPage() {
     }
   };
 
-  // Candidate list for assignee picker inside Create Modal
+  // Candidate list for assignee picker inside Create Modal (never include the creator themselves)
   const candidateList = useMemo(() => {
     const base = assignMode === 'bureau_member' ? bureauProfiles : regularMembers.length > 0 ? regularMembers : members;
     const q = assigneeSearch.trim().toLowerCase();
     return base.filter((m) => {
-      if (m.id === user?.id && !isAdmin) return false; // Prevent assigning to yourself when delegating
+      if (m.id === user?.id) return false;
       if (!q) return true;
       const pos = (bureauPositionByUserId.get(m.id) || []).join(' ').toLowerCase();
       return (
@@ -425,7 +425,7 @@ export default function TasksPage() {
         pos.includes(q)
       );
     });
-  }, [assignMode, bureauProfiles, regularMembers, members, assigneeSearch, user?.id, isAdmin, bureauPositionByUserId]);
+  }, [assignMode, bureauProfiles, regularMembers, members, assigneeSearch, user?.id, bureauPositionByUserId]);
 
   return (
     <AppShell>

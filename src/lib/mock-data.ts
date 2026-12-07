@@ -1057,6 +1057,8 @@ export const INITIAL_AUDIT_LOGS: AuditLog[] = [
 export interface BureauMemberAssignment {
   position_key: string;
   position_name: string;
+  parent_position_key?: string | null;
+  description?: string | null;
   user_id?: string | null;
   member_name: string;
   avatar: string;
