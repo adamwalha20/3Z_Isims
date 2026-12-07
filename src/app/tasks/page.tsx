@@ -318,9 +318,9 @@ export default function TasksPage() {
       finalAssignees = [];
     } else {
       targetAudience = 'specific';
-      finalAssignees = members.filter((m) => selectedAssigneeIds.includes(m.id));
+      finalAssignees = members.filter((m) => selectedAssigneeIds.includes(m.id) && m.id !== user?.id);
       if (finalAssignees.length === 0) {
-        showToast('error', 'Please select at least one assignee.');
+        showToast('error', 'You cannot assign a task to yourself. Please select another member or Bureau officer.');
         return;
       }
     }

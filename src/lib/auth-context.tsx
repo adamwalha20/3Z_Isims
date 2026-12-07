@@ -1208,6 +1208,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     const now = new Date().toISOString();
     const targetAudience = newTaskData.target_audience || 'specific';
+    // Strictly prevent self-assignment: a creator can never assign a task to themselves
+    const validAssignees =
+      targetAudience === 'specific'
+        ? (newTaskData.assignees || []).filter((a) => a.id && a.id !== user?.id)
+        : [];
+
+    if (targetAudience === 'specific' && validAssignees.length === 0) {
+      console.warn('Self-assignment blocked: a task must be assigned to another member or dynamic audience.');
+      return;
+    }
+
     const newTask: Task = {
       ...newTaskData,
       id: `task-${Date.now()}`,
@@ -1215,7 +1226,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       updated_at: now,
       creator: user || INITIAL_USER,
       target_audience: targetAudience,
-      assignees: targetAudience === 'specific' ? newTaskData.assignees || [user || INITIAL_USER] : [],
+      assignees: validAssignees,
       requires_verification: newTaskData.requires_verification ?? true,
       xp_awarded: false,
     };
@@ -1242,10 +1253,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             .single();
 
           if (!error && data) {
-            // Only insert specific assignee rows when target_audience === 'specific'
-            if (targetAudience === 'specific' && newTaskData.assignees && newTaskData.assignees.length > 0) {
-              const assigneeRows = newTaskData.assignees
-                .filter((a) => isUuid(a.id))
+            // Only insert specific assignee rows when target_audience === 'specific' (never self)
+            if (targetAudience === 'specific' && validAssignees.length > 0) {
+              const assigneeRows = validAssignees
+                .filter((a) => isUuid(a.id) && a.id !== user.id)
                 .map((a) => ({
                   task_id: data.id,
                   user_id: a.id,
@@ -1265,7 +1276,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                   .map((bm) => bm.user_id)
                   .filter((id): id is string => Boolean(id && id !== user.id));
               } else {
-                notifyIds = (newTaskData.assignees || []).map((a) => a.id).filter(Boolean);
+                notifyIds = validAssignees.map((a) => a.id).filter(Boolean);
               }
               notifyIds = Array.from(new Set(notifyIds));
               if (notifyIds.length > 0) {
