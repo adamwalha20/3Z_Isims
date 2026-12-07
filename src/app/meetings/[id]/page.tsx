@@ -14,9 +14,12 @@ interface PageProps {
   params: Promise<{ id: string }>;
 }
 
-export default async function MeetingDetailPage({ params }: PageProps) {
+async function MeetingDetailLoader({ params }: PageProps) {
   const { id } = await params;
+  return <MeetingDetailPageClient id={id} />;
+}
 
+export default function MeetingDetailPage({ params }: PageProps) {
   return (
     <React.Suspense
       fallback={
@@ -25,7 +28,7 @@ export default async function MeetingDetailPage({ params }: PageProps) {
         </div>
       }
     >
-      <MeetingDetailPageClient id={id} />
+      <MeetingDetailLoader params={params} />
     </React.Suspense>
   );
 }

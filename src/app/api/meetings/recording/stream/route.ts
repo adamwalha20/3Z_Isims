@@ -1,8 +1,37 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
-import { getSupabaseAdmin } from '@/lib/supabase/admin';
+import { getSupabaseAdmin, hasServiceRoleKey } from '@/lib/supabase/admin';
 import { createSignedPlaybackUrl } from '@/lib/meeting-baas/artifacts';
+import { getBotDetails } from '@/lib/meeting-baas/bots';
 import { isSuperAdminEmail } from '@/lib/constants/auth';
+
+/**
+ * Checks if an AWS/Scaleway S3 pre-signed URL has expired (or will expire within 10 minutes).
+ */
+function isPresignedUrlExpired(urlStr: string): boolean {
+  try {
+    const parsed = new URL(urlStr);
+    const amzDate = parsed.searchParams.get('X-Amz-Date'); // e.g. 20261205T160301Z
+    const amzExpires = Number(parsed.searchParams.get('X-Amz-Expires') || '0');
+    if (!amzDate || !amzExpires) return false;
+
+    const match = amzDate.match(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z$/);
+    if (!match) return false;
+
+    const signedAtMs = Date.UTC(
+      Number(match[1]),
+      Number(match[2]) - 1,
+      Number(match[3]),
+      Number(match[4]),
+      Number(match[5]),
+      Number(match[6])
+    );
+    const expiresAtMs = signedAtMs + amzExpires * 1000;
+    return Date.now() >= expiresAtMs - 10 * 60 * 1000;
+  } catch {
+    return false;
+  }
+}
 
 export async function GET(req: NextRequest) {
   try {
@@ -63,7 +92,15 @@ export async function GET(req: NextRequest) {
     }
 
     // 2. Fetch recording record
-    const adminDb = getSupabaseAdmin();
+    let adminDb: any = supabase;
+    if (hasServiceRoleKey()) {
+      try {
+        adminDb = getSupabaseAdmin();
+      } catch {
+        adminDb = supabase;
+      }
+    }
+
     const { data: recording, error: recErr } = await adminDb
       .from('meeting_recordings')
       .select('*')
@@ -88,6 +125,35 @@ export async function GET(req: NextRequest) {
       }
     } else if (recording.provider_video_url) {
       playbackUrl = recording.provider_video_url;
+    }
+
+    // Auto-refresh expired Meeting BaaS S3 pre-signed URLs so playback NEVER turns black!
+    if (
+      playbackUrl &&
+      recording.provider === 'meeting_baas' &&
+      recording.provider_recording_id &&
+      isPresignedUrlExpired(playbackUrl)
+    ) {
+      try {
+        const freshDetails = await getBotDetails(recording.provider_recording_id);
+        const freshData: any = freshDetails?.data || freshDetails;
+        const freshVideoUrl = freshData?.video || freshData?.mp4 || freshData?.video_url;
+        const freshAudioUrl = freshData?.audio || freshData?.audio_url;
+        if (freshVideoUrl) {
+          playbackUrl = freshVideoUrl;
+          await adminDb
+            .from('meeting_recordings')
+            .update({
+              storage_path: freshVideoUrl,
+              provider_video_url: freshVideoUrl,
+              ...(freshAudioUrl ? { provider_audio_url: freshAudioUrl } : {}),
+              updated_at: new Date().toISOString(),
+            })
+            .eq('id', recording.id);
+        }
+      } catch (refreshErr: any) {
+        console.warn('Could not refresh expired Meeting BaaS pre-signed URL:', refreshErr?.message);
+      }
     }
 
     if (!playbackUrl) {
