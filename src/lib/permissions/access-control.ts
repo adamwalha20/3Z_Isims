@@ -41,8 +41,9 @@ export function hasPermission(ctx: UserPermissionContext | null | undefined, per
   const isSecGen = positions.has('secretary_general') || positions.has('secretary');
   const isTreas = positions.has('treasurer');
   const isHR = positions.has('hr_manager');
-  const isEventsManager = positions.has('events_manager') || positions.has('coordinatrice_du_sud');
-  const isPartnerships = positions.has('partnerships_sponsorship_manager') || positions.has('coordinatrice_du_sud');
+  const isSupervisor = positions.has('coordinatrice_du_sud');
+  const isEventsManager = positions.has('events_manager') || isSupervisor;
+  const isPartnerships = positions.has('partnerships_sponsorship_manager') || isSupervisor;
   const isProjectManager = positions.has('project_manager');
   const isSustainableManager = positions.has('sustainable_campus_manager');
   const isBureau = role === 'bureau' || positions.size > 0;
@@ -52,13 +53,13 @@ export function hasPermission(ctx: UserPermissionContext | null | undefined, per
     case 'members:view_public':
       return true;
     case 'members:view_sensitive':
-      return isPres || isVP || isSecGen || isHR;
+      return isPres || isVP || isSecGen || isHR || isSupervisor;
     case 'members:manage':
     case 'members:remove':
     case 'members:suspend':
     case 'members:reactivate':
     case 'members:view_history':
-      return isPres || isVP || isSecGen || isHR;
+      return isPres || isVP || isSecGen || isHR || (permission === 'members:view_history' && isSupervisor);
     case 'members:delete_account':
       return isPres || isHR;
     case 'members:assign_roles':
@@ -152,18 +153,18 @@ export function hasPermission(ctx: UserPermissionContext | null | undefined, per
     case 'attendance:view_own':
       return true;
     case 'attendance:view_all':
-      return isBureau;
+      return isBureau || isSupervisor;
     case 'attendance:scan':
-      return isPres || isVP || isSecGen;
+      return isPres || isVP || isSecGen || isSupervisor;
     case 'attendance:manage_sessions':
     case 'attendance:correct_records':
-      return isPres || isVP || isSecGen;
+      return isPres || isVP || isSecGen || isSupervisor;
 
     // --- Finance ---
     case 'finance:view_overview':
-      return isPres || isVP || isSecGen || isTreas;
+      return isPres || isVP || isSecGen || isTreas || isSupervisor;
     case 'finance:view_ledger':
-      return isPres || isVP || isTreas;
+      return isPres || isVP || isTreas || isSupervisor;
     case 'finance:create_entry':
     case 'finance:approve_entry':
     case 'finance:disburse':
@@ -171,20 +172,21 @@ export function hasPermission(ctx: UserPermissionContext | null | undefined, per
 
     // --- Recruitment / HR ---
     case 'hr:view_applications':
+      return isPres || isVP || isHR || isSupervisor;
     case 'hr:review_applications':
     case 'hr:manage_pipeline':
       return isPres || isVP || isHR;
 
     // --- Partnerships ---
     case 'partnerships:view':
-      return isBureau;
+      return isBureau || isSupervisor;
     case 'partnerships:manage_pipeline':
     case 'partnerships:commit_sponsorship':
       return isPres || isVP || isPartnerships;
 
     // --- Audit & Recovery ---
     case 'audit:view':
-      return isPres || isSecGen || isHR;
+      return isPres || isSecGen || isHR || isSupervisor;
     case 'audit:undo':
       return false; // Reserved exclusively for Club Administrator
     case 'recycle_bin:view':

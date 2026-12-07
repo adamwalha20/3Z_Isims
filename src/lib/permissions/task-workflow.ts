@@ -43,6 +43,7 @@ export function canUserViewTask(
 ): boolean {
   if (!userId) return false;
   if (isPresidentOrAdmin(activeRole, isAdmin, userBureauPositions)) return true;
+  if (userBureauPositions.includes('coordinatrice_du_sud')) return true;
   if (task.creator_id === userId) return true;
   if (task.target_audience === 'all_members') return true;
   if (task.target_audience === 'all_bureau') {

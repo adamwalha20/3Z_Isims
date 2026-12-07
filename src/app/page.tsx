@@ -231,8 +231,9 @@ export default function DashboardPage() {
       case 'communication_engagement_manager':
         return <CommsEngagementCockpit />;
       case 'partnerships_sponsorship_manager':
-      case 'coordinatrice_du_sud':
         return <PartnershipsCockpit />;
+      case 'coordinatrice_du_sud':
+        return <PresidentCockpit />;
       case 'vice_president':
       default:
         return <VicePresidentCockpit />;
@@ -491,11 +492,13 @@ export default function DashboardPage() {
         {/* =========================================================================
             4. BUREAU / ADMIN WORKSPACE COCKPIT
         ========================================================================= */}
-        {activeRole === 'admin' ? (
+        {activeRole === 'admin' || (activeRole === 'bureau' && userBureauPositions.includes('coordinatrice_du_sud')) ? (
           <section className="flex flex-col gap-3">
             <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
               <div>
-                <h2 className="font-bold text-sm text-slate-900 tracking-tight">Bureau Workspaces</h2>
+                <h2 className="font-bold text-sm text-slate-900 tracking-tight">
+                  {activeRole === 'admin' ? 'Bureau Workspaces' : 'Regional Supervisor Oversight'}
+                </h2>
                 <p className="text-[11px] text-slate-500">Inspect or coordinate any executive role</p>
               </div>
               <div className="flex items-center gap-2">

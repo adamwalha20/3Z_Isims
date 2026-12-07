@@ -19,6 +19,7 @@ export const ALLOWED_SCANNER_POSITIONS = [
   'vice_president',
   'secretary_general',
   'secretary',
+  'coordinatrice_du_sud',
 ] as const;
 
 export function isSuperAdminEmail(email?: string | null): boolean {

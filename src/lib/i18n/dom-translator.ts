@@ -8,6 +8,11 @@ type TranslationPair = [fr: string, ar: string];
  * Key = exact trimmed English UI text (case-insensitive lookup also supported).
  */
 const EXACT_PHRASES: Record<string, TranslationPair> = {
+  // Regional Supervisor / South Coordinator
+  'South Coordinator': ['Coordinatrice du Sud', 'منسقة الجنوب'],
+  'SOUTH COORDINATOR': ['COORDINATRICE DU SUD', 'منسقة الجنوب'],
+  'Regional Supervisor': ['Superviseure Régionale', 'مشرفة جهوية'],
+  'Regional Supervisor Oversight': ['Supervision Régionale (Vue Globale)', 'إشراف جهوي (رؤية شاملة)'],
   // Common actions & buttons
   'Cancel': ['Annuler', 'ألغي'],
   'Close': ['Fermer', 'سكّر'],
