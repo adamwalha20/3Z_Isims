@@ -3085,7 +3085,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const signInWithGoogle = async () => {
-    setIsLoading(true);
     const supabase = createClient();
     if (supabase) {
       try {
@@ -3094,8 +3093,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           provider: 'google',
           options: {
             redirectTo: redirectUrl,
+            skipBrowserRedirect: true,
             queryParams: {
               access_type: 'offline',
+              prompt: 'select_account',
             },
           },
         });
@@ -3104,7 +3105,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           setIsLoading(false);
           return { success: false, error: error.message };
         }
-        return { success: true };
+
+        if (data?.url && typeof window !== 'undefined') {
+          window.location.assign(data.url);
+          return { success: true };
+        }
+
+        setIsLoading(false);
+        return { success: false, error: 'Could not generate Google sign-in URL. Please try email & password.' };
       } catch (err: any) {
         setIsLoading(false);
         return { success: false, error: err?.message || 'Failed to initialize Google authentication' };

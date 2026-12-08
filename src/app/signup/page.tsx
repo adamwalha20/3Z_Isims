@@ -292,8 +292,8 @@ export default function SignUpPage() {
                     <button
                       type="button"
                       onClick={handleGoogleSignUp}
-                      disabled={isLoading || isGoogleLoading}
-                      className="w-full py-2.5 px-4 rounded-xl bg-white hover:bg-slate-50 border border-slate-200/90 text-slate-700 font-semibold text-xs transition-all flex items-center justify-center gap-2.5 shadow-2xs disabled:opacity-50"
+                      disabled={isGoogleLoading}
+                      className="w-full py-2.5 px-4 rounded-xl bg-white hover:bg-slate-50 active:scale-[0.99] border border-slate-200/90 text-slate-700 font-semibold text-xs transition-all flex items-center justify-center gap-2.5 shadow-2xs cursor-pointer touch-manipulation disabled:opacity-50"
                     >
                       <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24">
                         <path
